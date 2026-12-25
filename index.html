@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>All in One</title>
+<meta name="description" content="All in One: سوق واحد فيه كل الأقسام.">
+<link rel="icon" type="image/svg+xml" href="logo/logo-light.svg">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try{const g=k=>JSON.parse(localStorage.getItem('aio.'+k)),r=document.documentElement;if(g('theme'))r.dataset.theme=g('theme');if(g('lang')==='en'){r.lang='en';r.dir='ltr'}}catch{}</script>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#home"><svg class="mark" viewBox="0 0 190 100" role="img" aria-label="All in One"><g id="mark"><defs><mask id="mkr" maskUnits="userSpaceOnUse" x="0" y="0" width="190" height="100"><path fill="#fff" d="M0 0h190v100H0z"/><g stroke="#000" fill="none" stroke-linecap="round" stroke-linejoin="round"><path fill="#000" stroke-width="12" d="M94 68V56a13 13 0 0 1 26 0V68z"/><path fill="#000" stroke-width="14" d="M107.5 68V46a15 15 0 0 1 30 0V68z"/><path stroke-width="14" d="M107.5 68V31"/></g></mask><mask id="mkx" maskUnits="userSpaceOnUse" x="0" y="0" width="190" height="100"><path fill="#fff" d="M0 0h190v100H0z"/><g stroke="#000" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="11.5" d="M94 68V44M94 56a13 13 0 0 1 26 0V68"/></g></mask></defs><g fill="none" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="56" cy="50" rx="51.5" ry="45.5" stroke="currentColor" stroke-width="9" mask="url(#mkr)"/><g mask="url(#mkx)"><path stroke="currentColor" stroke-width="8.5" d="M107.5 68V31M107.5 46a15 15 0 0 1 30 0V68"/></g><path stroke="currentColor" stroke-width="8.5" d="M151.5 52H185A16.8 16.8 0 1 0 179 64.6"/><path stroke="var(--in)" stroke-width="6.5" d="M41 56a11.7 12 0 1 0-23.4 0 11.7 12 0 1 0 23.4 0M41 44V68M51.5 28V68M62 28V68M81 44V68M81 31V31.1"/><g><path stroke="var(--in)" stroke-width="6.5" d="M94 68V44M94 56a13 13 0 0 1 26 0V68"/></g></g></g></svg></a>
+  <form id="searchForm" role="search">
+    <input id="q" type="search" placeholder="بتدور على إيه؟" aria-label="بحث في المنتجات" autocomplete="off">
+    <button aria-label="بحث"><svg viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21"/></svg></button>
+  </form>
+  <div class="tools">
+    <a id="msgLink" href="#messages" data-n="messages" aria-label="الرسائل"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><b class="badge" id="msgCount" hidden></b></a>
+    <button id="langBtn" type="button" lang="en">EN</button>
+    <button id="themeBtn" type="button"><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg></button>
+  </div>
+  <nav id="nav" aria-label="القائمة الرئيسية">
+    <a href="#home" data-n="home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span>الرئيسية</span></a>
+    <a href="#all" data-n="all"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg><span>المنتجات</span></a>
+    <a href="#sell" data-n="sell"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>بيع</span></a>
+    <a href="#cart" data-n="cart"><svg viewBox="0 0 24 24"><path d="M3 4h3l2.4 11h10L21 7H7M9.5 19.5v.1M17 19.5v.1"/></svg><span>السلة</span><b class="badge" id="count" hidden></b></a>
+    <a href="#account" data-n="account"><svg viewBox="0 0 24 24"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg><span>حسابي</span><b class="badge" id="accCount" hidden></b></a>
+  </nav>
+</header>
+
+<div id="persona" hidden><div><span>نسخة تجريبية، جرّب كـ:</span><button type="button" data-as="me">مشتري</button><button type="button" data-as="shop">بايع</button><button type="button" data-as="owner">صاحب التطبيق</button></div></div>
+<main id="main" tabindex="-1">
+  <div id="view"></div>
+
+  <section id="listView" class="wrap" hidden>
+    <div class="scroll chips" id="chips"></div>
+    <div class="head"><h1 id="listTitle"></h1><p id="listCount" role="status"></p></div>
+    <div class="filters">
+      <label>الترتيب<select id="fSort"><option value="">المقترح</option><option value="low">الأرخص الأول</option><option value="high">الأغلى الأول</option><option value="sale">أكبر خصم</option></select></label>
+      <label>الحالة<select id="fCond"><option value="">الكل</option><option value="new">جديد</option><option value="used">مستعمل</option></select></label>
+      <label>السعر من<input id="fMin" inputmode="numeric" placeholder="0"></label>
+      <label>السعر لحد<input id="fMax" inputmode="numeric" placeholder="أي سعر"></label>
+      <button type="button" id="fClear" class="ghost">مسح الفلاتر</button>
+    </div>
+    <div class="grid" id="listGrid"></div>
+  </section>
+
+  <section id="loginView" class="wrap" hidden>
+    <form id="loginForm" class="form narrow" novalidate>
+      <h1 id="lTitle"></h1>
+      <p class="soft">بحساب واحد تقدر تشتري وتبيع وتكلّم البايعين.</p>
+      <label id="lNameBox">اسمك أو اسم متجرك<input id="lName" maxlength="40" autocomplete="nickname"></label>
+      <label>الإيميل<input id="lEmail" type="email" dir="ltr" autocomplete="email"></label>
+      <label>كلمة السر<input id="lPass" type="password" dir="ltr"></label>
+      <p class="err" id="lErr" role="alert"></p>
+      <button class="cta" id="lBtn"></button>
+      <button type="button" class="link" id="lSwitch"></button>
+    </form>
+  </section>
+
+  <section id="chatView" class="wrap" hidden>
+    <div class="chat">
+      <div id="chatHead"></div>
+      <ul id="chatLog" tabindex="0" aria-label="الرسائل" aria-live="polite"></ul>
+      <form id="chatForm"><textarea id="chatText" rows="1" maxlength="1000" placeholder="اكتب رسالتك" aria-label="اكتب رسالتك"></textarea><button class="cta" id="chatBtn">ابعت</button></form>
+      <p class="err" id="chatErr" role="alert"></p>
+      <p class="soft small">للأمان: ما تحوّلش فلوس قبل ما تستلم المنتج وتعاينه.</p>
+    </div>
+  </section>
+
+  <section id="payView" class="wrap" hidden>
+    <h1>رسوم نشر المنتج</h1>
+    <form id="payForm" class="form narrow" novalidate>
+      <div id="pItem"></div>
+      <p>المطلوب: <b id="pOwed"></b><br><span class="soft" id="pHow"></span></p>
+      <p class="note" id="pPay"></p>
+      <label>رقم عملية التحويل<input id="pRef" maxlength="60" dir="ltr"></label>
+      <p class="err" id="pErr" role="alert"></p>
+      <button class="cta" id="pBtn">ابعت للمراجعة</button>
+    </form>
+  </section>
+
+  <section id="adminView" class="wrap" hidden>
+    <h1>لوحة التحكم</h1>
+    <dl class="stats" id="aStats"></dl>
+    <div class="block"><h2>رسوم مستنية تأكيدك</h2><div id="aPays"></div></div>
+    <div class="block"><h2>بلاغات عن منتجات</h2><div id="aReports"></div></div>
+    <div class="block"><h2>نسب الرسوم والشحن</h2>
+      <form id="adminForm" class="form narrow" novalidate>
+        <label>النسبة العامة من سعر المنتج (%)<input id="aRate" inputmode="decimal"></label>
+        <fieldset><legend>نسبة خاصة لقسم معيّن (%)</legend><p class="soft">سيب الخانة فاضية عشان القسم يمشي على النسبة العامة، أو اكتب 0 عشان النشر فيه يبقى مجاني.</p><div class="rates" id="aRates"></div></fieldset>
+        <p class="soft">التغيير بيمشي على المنتجات الجديدة وزيادات السعر بس. اللي اتدفعت رسومه مش بيدفع تاني.</p>
+        <label>بيانات التحويل اللي بتظهر للبايعين<input id="aPay" maxlength="120" placeholder="رقم المحفظة أو عنوان إنستاباي"></label>
+        <div class="row"><label>شحن القاهرة الكبرى<input id="aNear" inputmode="numeric"></label><label>شحن باقي المحافظات<input id="aFar" inputmode="numeric"></label></div>
+        <p class="err" id="aErr" role="alert"></p>
+        <button class="cta" id="aBtn">احفظ</button>
+      </form></div>
+  </section>
+
+  <section id="checkoutView" class="wrap" hidden>
+    <h1>إتمام الطلب</h1>
+    <div class="two">
+      <form id="checkoutForm" class="form" novalidate>
+        <label>الاسم بالكامل<input id="oName" autocomplete="name"></label>
+        <label>رقم الموبايل<input id="oPhone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="01xxxxxxxxx"></label>
+        <label>المحافظة<select id="oGov"></select></label>
+        <label>العنوان بالتفصيل<textarea id="oAddr" rows="3" placeholder="الشارع، رقم العمارة، الدور، علامة مميزة"></textarea></label>
+        <label>ملاحظات للمندوب (اختياري)<input id="oNote"></label>
+        <p class="note">الدفع كاش عند الاستلام.</p>
+        <p class="err" id="oErr" role="alert"></p>
+        <button class="cta">أكّد الطلب</button>
+      </form>
+      <aside id="oSum" class="sum"></aside>
+    </div>
+  </section>
+
+  <section id="sellView" class="wrap" hidden>
+    <h1 id="sellTitle">اعرض منتجك للبيع</h1>
+    <div class="two">
+      <form id="sellForm" class="form" novalidate>
+        <p class="soft" id="sLock" hidden>الاسم والقسم بيتثبتوا بعد دفع الرسوم. لو ده منتج تاني، اعرضه لوحده.</p>
+        <label>اسم المنتج<input id="sName" maxlength="80" placeholder="مثلاً: كرسي مكتب بعجل"></label>
+        <label>القسم<select id="sCat"></select></label>
+        <div class="row">
+          <label>السعر بالجنيه<input id="sPrice" inputmode="numeric"></label>
+          <label>قبل الخصم (اختياري)<input id="sOld" inputmode="numeric"></label>
+        </div>
+        <div class="row">
+          <label>الحالة<select id="sCond"><option value="new">جديد</option><option value="used">مستعمل</option></select></label>
+          <label>الكمية<input id="sStock" inputmode="numeric" value="1"></label>
+        </div>
+        <p class="note" id="sNet"></p>
+        <label>المحافظة<select id="sCity"></select></label>
+        <label id="sSellerBox">اسم المتجر أو البايع<input id="sSeller" maxlength="40"></label>
+        <label>الوصف<textarea id="sDesc" rows="4" maxlength="600" placeholder="المقاس، الخامة، فترة الاستعمال، وأي عيوب"></textarea></label>
+        <label id="photoBox" hidden>صورة المنتج<input id="sPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <fieldset><legend id="picLegend">اختار شكل المنتج</legend><div id="pics" class="scroll pics"></div></fieldset>
+        <p class="err" id="sErr" role="alert"></p>
+        <button class="cta" id="sBtn">انشر المنتج</button>
+      </form>
+      <aside class="preview"><p>هيظهر كده للمشتري</p><div id="sPrev"></div></aside>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="logo"><svg class="mark" viewBox="0 0 190 100" role="img" aria-label="All in One"><use href="#mark"/></svg></div>
+    <p id="trialNote">نسخة تجريبية: المنتجات والبايعين والأسعار أمثلة للعرض، والطلبات والرسائل بتتسجل عندك بس.</p>
+    <p><a href="#all">كل المنتجات</a> <a href="#deals">العروض</a> <a href="#sell">بيع منتجك</a> <a href="#account">حسابي</a></p>
+    <p class="small">صور المنتجات من <a href="https://github.com/microsoft/fluentui-emoji">Fluent Emoji</a> برخصة MIT.</p>
+  </div>
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="en.js"></script>
+<script src="config.js"></script>
+<script src="backend.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
