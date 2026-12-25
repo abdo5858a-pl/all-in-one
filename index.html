@@ -137,7 +137,10 @@
         <label>المحافظة<select id="sCity"></select></label>
         <label id="sSellerBox">اسم المتجر أو البايع<input id="sSeller" maxlength="40"></label>
         <label>الوصف<textarea id="sDesc" rows="4" maxlength="600" placeholder="المقاس، الخامة، فترة الاستعمال، وأي عيوب"></textarea></label>
-        <label id="photoBox" hidden>صورة المنتج<input id="sPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <fieldset id="photoBox" hidden><legend>صورة المنتج</legend>
+          <div class="photo-row"><img id="photoNow" alt="" hidden><label class="photo-btn">اختار صورة من جهازك<input id="sPhoto" type="file" accept="image/*"></label><button type="button" class="link" id="photoDel" hidden>شيل الصورة</button></div>
+          <p class="note" id="photoNote" hidden>الصورة بتتحفظ في متصفحك بس، وما بتظهرش لحد تاني في النسخة التجريبية.</p>
+        </fieldset>
         <fieldset><legend id="picLegend">اختار شكل المنتج</legend><div id="pics" class="scroll pics"></div></fieldset>
         <p class="err" id="sErr" role="alert"></p>
         <button class="cta" id="sBtn">انشر المنتج</button>

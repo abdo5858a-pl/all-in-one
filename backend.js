@@ -10,12 +10,31 @@ const NEXT = { placed: 'confirmed', confirmed: 'shipped', shipped: 'delivered' }
 const makeId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 
+/* ---------- صور النسخة التجريبية: بتتحفظ في متصفح الزائر (IndexedDB) ---------- */
+async function localPhotos(used) {
+  const db = await new Promise((ok, no) => { const r = indexedDB.open('aio', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = no; });
+  const run = f => new Promise((ok, no) => { const tx = db.transaction('photos', 'readwrite'); f(tx.objectStore('photos')); tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); });
+  const urls = new Map();
+  await run(st => {
+    st.openCursor().onsuccess = e => {
+      const c = e.target.result; if (!c) return;
+      // صورة اترفعت من أكتر من يوم وما اتنشرتش مع منتج
+      if (!used.has(c.key) && Date.now() - c.value.at > 864e5) c.delete(); else urls.set(c.key, URL.createObjectURL(new Blob([c.value.bytes], { type: 'image/jpeg' })));
+      c.continue();
+    };
+  });
+  return {
+    url: id => urls.get(id),
+    upload: async blob => { const id = makeId('ph'), bytes = await blob.arrayBuffer(); await run(st => st.put({ bytes, at: Date.now() }, id)); urls.set(id, URL.createObjectURL(blob)); return { id }; }
+  };
+}
+
 /* ---------- النسخة التجريبية ---------- */
 async function demoBackend(onChange) {
   const PERSONAS = { me: { id: 'me', name: 'أنا', admin: false }, shop: { id: 'shop', name: 'بايع تجريبي', admin: false }, owner: { id: 'owner', name: 'صاحب التطبيق', admin: true } };
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem('aio.' + k)) ?? d; } catch { return d; } };
   const write = (k, v) => { try { localStorage.setItem('aio.' + k, JSON.stringify(v)); } catch { } };
-  let me = PERSONAS[read('as', 'me')] || PERSONAS.me, raw = { over: {} }, doc = null, assets = null, chain = Promise.resolve();
+  let me = PERSONAS[read('as', 'me')] || PERSONAS.me, raw = { over: {} }, doc = null, assets = null, photos = null, chain = Promise.resolve();
   const DEMO_PAY = 'محفظة تجريبية';
   const fresh = () => { const b = blank(); return { ...b, settings: { ...b.settings, payTo: DEMO_PAY }, over: {} }; };
   // بيانات من نسخة العمولة: المنتجات القديمة بتفضل ظاهرة، وتحويلات العمولة مالهاش لازمة
@@ -48,6 +67,8 @@ async function demoBackend(onChange) {
     const s = read('market', null);
     raw = s ? upgrade({ ...fresh(), ...s }) : { ...fresh(), orders: read('orders', []).map(oldOrder), listings: read('mine', []).map(oldListing) };
   }
+  // المتصفح ممكن يمنع التخزين (تصفح خاص مثلًا)، ساعتها بيفضل اختيار الأشكال الجاهزة بس
+  if (!doc) assets = photos = await localPhotos(new Set([...raw.listings, ...Object.values(raw.over), ...raw.orders.flatMap(o => o.items)].map(p => p.photo).filter(Boolean))).catch(() => null);
   const save = () => {
     const snap = structuredClone(raw);
     if (!doc) { write('market', snap); return Promise.resolve(); }
@@ -65,10 +86,10 @@ async function demoBackend(onChange) {
   // كل تعديل بيتحفظ الأول، ولو الحفظ فشل بيرجع زي ما كان
   const change = async f => { const before = structuredClone(raw); try { const r = f(); await save(); onChange(); return r; } catch (e) { raw = before; onChange(); throw e; } };
   const api = {
-    kind: 'demo', saved: doc ? 'account' : 'browser', canUpload: false, personas: Object.values(PERSONAS),
+    kind: 'demo', saved: doc ? 'account' : 'browser', canUpload: !!photos, personas: Object.values(PERSONAS),
     get me() { return me; }, get data() { return view(); },
     actAs(id) { me = PERSONAS[id]; write('as', id); onChange(); },
-    photoUrl: id => /^[\w-]+$/.test(id) ? '/_blob/' + id : 'img/package.webp',
+    photoUrl: id => !doc ? photos?.url(id) || 'img/package.webp' : /^[\w-]+$/.test(id) ? '/_blob/' + id : 'img/package.webp',
     upload: async blob => (await assets.upload(blob)).id,
     saveListing: p => change(() => {
       const old = p.id && everything().find(x => x.id === p.id), paid = old ? old.paidPrice || 0 : 0;

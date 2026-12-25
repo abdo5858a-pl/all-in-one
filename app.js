@@ -52,7 +52,7 @@ const ready = (async () => {
   sync();
 })();
 function sync() {
-  if (api) { D = api.data; ME = api.me; $('photoBox').hidden = !api.canUpload; sellLabels(); if (editing !== null && $('pics').innerHTML) preview(); }
+  if (api) { D = api.data; ME = api.me; $('photoBox').hidden = !api.canUpload; sellLabels(); if (editing !== null && $('pics').innerHTML) renderPics(); }
   refresh();
 }
 
@@ -216,6 +216,8 @@ function preview() {
   $('sBtn').textContent = due ? t('احفظ وكمّل للدفع') : t(editing ? 'احفظ التعديل' : 'انشر المنتج');
 }
 function renderPics() {
+  $('photoNow').hidden = $('photoDel').hidden = !photo; if (photo && api) $('photoNow').src = api.photoUrl(photo);
+  $('photoNote').hidden = api?.saved !== 'browser';
   const imgs = ['package', ...PRODUCTS.filter(p => p.cat === $('sCat').value).map(p => p.img)];
   if (!imgs.includes(pick)) pick = imgs[1] || 'package';
   $('pics').innerHTML = imgs.map(i => `<button type="button" data-pick="${i}" aria-pressed="${i === pick && !photo}" aria-label="${i === 'package' ? t('كرتونة') : esc(nm(PRODUCTS.find(p => p.img === i)))}"><img src="img/${i}.webp" alt=""></button>`).join('');
@@ -341,17 +343,19 @@ $('oGov').addEventListener('change', render);
 $('sellForm').addEventListener('input', e => { if (e.target.id === 'sCat') { renderPics(); } else preview(); });
 
 $('sPhoto').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f || !api?.canUpload) return;
+  const f = e.target.files[0], item = editing; if (!f || !api?.canUpload) return;
   photoBusy = true; $('sErr').textContent = t('بنرفع الصورة…');
   try {
     const bmp = await createImageBitmap(f), k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .82));
-    photo = await api.upload(blob); $('sErr').textContent = ''; renderPics();
+    const id = await api.upload(blob); $('sErr').textContent = '';
+    if (item === editing) { photo = id; renderPics(); }
   } catch { $('sErr').textContent = t('الصورة ما اترفعتش. جرّب صورة تانية أو اختار شكل جاهز.'); }
-  photoBusy = false;
+  photoBusy = false; e.target.value = '';
 });
+$('photoDel').addEventListener('click', () => { photo = ''; renderPics(); $('sPhoto').focus(); });
 $('sellForm').addEventListener('submit', e => {
   e.preventDefault(); if (photoBusy) return;
   const d = draft();
