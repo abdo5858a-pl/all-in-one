@@ -1,13 +1,8 @@
-"""Builds the public site.
-Trial:  python3 build-site.py OUT_DIR
-Live:   python3 build-site.py OUT_DIR SUPABASE_URL PUBLISHABLE_KEY"""
+"""Builds the public site:  python3 build-site.py OUT_DIR"""
 import hashlib, json, re, shutil, sys
 from pathlib import Path
 src = Path(__file__).resolve().parent.parent
 out = Path(sys.argv[1])
-url, key = (sys.argv[2:4] if len(sys.argv) > 3 else ('', ''))
-if url and (key.startswith('sb_secret_') or not url.startswith('https://')):
-    sys.exit('Need an https project URL and the PUBLISHABLE key, never the secret one')
 out.mkdir(parents=True, exist_ok=True)
 for f in ['style.css', 'data.js', 'en.js', 'backend.js', 'app.js', 'config.js']:
     shutil.copyfile(src / f, out / f)
@@ -15,8 +10,6 @@ for d in ['img', 'icons', 'logo']:
     (out / d).mkdir(exist_ok=True)
     for f in (src / d).iterdir():
         if d != 'logo' or re.match(r'logo-(light|dark)\.', f.name): shutil.copyfile(f, out / d / f.name)
-if url:
-    (out / 'config.js').write_text(f'const CONFIG = {json.dumps({"url": url, "key": key})};\n')
 h = (src / 'index.html').read_text()
 head = '''<meta name="description" content="All in One: سوق واحد فيه كل الأقسام.">
 <link rel="icon" type="image/svg+xml" href="logo/logo-light.svg">

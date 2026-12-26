@@ -55,13 +55,14 @@
   <section id="loginView" class="wrap" hidden>
     <form id="loginForm" class="form narrow" novalidate>
       <h1 id="lTitle"></h1>
-      <p class="soft">بحساب واحد تقدر تشتري وتبيع وتكلّم البايعين.</p>
-      <label id="lNameBox">اسمك أو اسم متجرك<input id="lName" maxlength="40" autocomplete="nickname"></label>
-      <label>الإيميل<input id="lEmail" type="email" dir="ltr" autocomplete="email"></label>
-      <label>كلمة السر<input id="lPass" type="password" dir="ltr"></label>
+      <p class="soft">بحساب واحد تقدر تشتري وتبيع وتكلّم البايعين. الحساب بيتحفظ على الجهاز ده بس.</p>
+      <label>اسم المستخدم<input id="lName" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+      <label>كلمة المرور<input id="lPass" type="password" dir="ltr"></label>
+      <p class="soft" id="lRules">الاسم من 3 لـ 20 حرف أو رقم من غير مسافات، وكلمة المرور 8 حروف على الأقل. احفظها، لأن مفيش طريقة ترجّعها.</p>
       <p class="err" id="lErr" role="alert"></p>
       <button class="cta" id="lBtn"></button>
       <button type="button" class="link" id="lSwitch"></button>
+      <a class="link" id="lAdmin" href="#admin" hidden>لوحة التحكم</a>
     </form>
   </section>
 
@@ -75,34 +76,48 @@
     </div>
   </section>
 
-  <section id="payView" class="wrap" hidden>
-    <h1>رسوم نشر المنتج</h1>
-    <form id="payForm" class="form narrow" novalidate>
-      <div id="pItem"></div>
-      <p>المطلوب: <b id="pOwed"></b><br><span class="soft" id="pHow"></span></p>
-      <p class="note" id="pPay"></p>
-      <label>رقم عملية التحويل<input id="pRef" maxlength="60" dir="ltr"></label>
-      <p class="err" id="pErr" role="alert"></p>
-      <button class="cta" id="pBtn">ابعت للمراجعة</button>
-    </form>
+  <section id="subView" class="wrap" hidden>
+    <h1>اشتراك البايع</h1>
+    <div class="narrow subs">
+      <p id="uState"></p>
+      <p class="price" id="uPrice"></p>
+      <ol>
+        <li>ابعت طلب الاشتراك لصاحب التطبيق على واتساب، والرسالة هتكون مكتوبة جاهزة.</li>
+        <li>ادفع بالطريقة اللي هيتفق معاك عليها.</li>
+        <li>هيبعتلك كود يفتح حسابك إنت بس. اكتبه هنا واشتراكك يشتغل.</li>
+      </ol>
+      <p class="note">اسم المستخدم: <b id="uName"></b><br>رقم الحساب: <b id="uAcc" dir="ltr"></b></p>
+      <a class="cta wa" id="uAsk" target="_blank" rel="noopener">اطلب الاشتراك على واتساب</a>
+      <p class="note" id="uNone" hidden>رقم واتساب صاحب التطبيق لسه ما اتضافش.</p>
+      <form id="codeForm" class="form" novalidate>
+        <label>كود الاشتراك<textarea id="uCode" rows="3" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false"></textarea></label>
+        <p class="err" id="uErr" role="alert"></p>
+        <button class="cta" id="uBtn">فعّل الاشتراك</button>
+      </form>
+      <p class="soft">دي نسخة تجريبية: المنتجات اللي بتعرضها بتظهر على جهازك إنت بس.</p>
+    </div>
   </section>
 
   <section id="adminView" class="wrap" hidden>
     <h1>لوحة التحكم</h1>
     <dl class="stats" id="aStats"></dl>
-    <div class="block"><h2>رسوم مستنية تأكيدك</h2><div id="aPays"></div></div>
+    <div class="block"><h2>توليد كود اشتراك</h2>
+      <p class="soft">بعد ما المشترك يدفع، افتح الرابط اللي في رسالته والخانات هتتملي لوحدها، أو الصق رسالته هنا.</p>
+      <form id="makeForm" class="form narrow" novalidate>
+        <div class="row"><label>اسم المستخدم<input id="cName" autocomplete="off"></label><label>رقم الحساب<input id="cAcc" dir="ltr" autocomplete="off"></label></div>
+        <label>دفع كام؟ (للحسابات عندك)<input id="cPaid" inputmode="numeric" autocomplete="off"></label>
+        <p class="err" id="cErr" role="alert"></p>
+        <button class="cta" id="cBtn">ولّد الكود</button>
+      </form>
+      <div id="aCodes"></div></div>
     <div class="block"><h2>بلاغات عن منتجات</h2><div id="aReports"></div></div>
-    <div class="block"><h2>نسب الرسوم والشحن</h2>
+    <div class="block"><h2>تكلفة الشحن</h2>
       <form id="adminForm" class="form narrow" novalidate>
-        <label>النسبة العامة من سعر المنتج (%)<input id="aRate" inputmode="decimal"></label>
-        <fieldset><legend>نسبة خاصة لقسم معيّن (%)</legend><p class="soft">سيب الخانة فاضية عشان القسم يمشي على النسبة العامة، أو اكتب 0 عشان النشر فيه يبقى مجاني.</p><div class="rates" id="aRates"></div></fieldset>
-        <p class="soft">التغيير بيمشي على المنتجات الجديدة وزيادات السعر بس. اللي اتدفعت رسومه مش بيدفع تاني.</p>
-        <label>بيانات التحويل اللي بتظهر للبايعين<input id="aPay" maxlength="120" placeholder="رقم المحفظة أو عنوان إنستاباي"></label>
         <div class="row"><label>شحن القاهرة الكبرى<input id="aNear" inputmode="numeric"></label><label>شحن باقي المحافظات<input id="aFar" inputmode="numeric"></label></div>
         <p class="err" id="aErr" role="alert"></p>
         <button class="cta" id="aBtn">احفظ</button>
       </form></div>
-    <button type="button" class="link" id="aLock" data-lock hidden>اخفي صفحة صاحب التطبيق من الجهاز ده</button>
+    <button type="button" class="link" id="aLock" data-lock>اخفي صفحة صاحب التطبيق من الجهاز ده</button>
   </section>
 
   <section id="checkoutView" class="wrap" hidden>
@@ -126,7 +141,6 @@
     <h1 id="sellTitle">اعرض منتجك للبيع</h1>
     <div class="two">
       <form id="sellForm" class="form" novalidate>
-        <p class="soft" id="sLock" hidden>الاسم والقسم بيتثبتوا بعد دفع الرسوم. لو ده منتج تاني، اعرضه لوحده.</p>
         <label>اسم المنتج<input id="sName" maxlength="80" placeholder="مثلاً: كرسي مكتب بعجل"></label>
         <label>القسم<select id="sCat"></select></label>
         <div class="row">
@@ -137,22 +151,16 @@
           <label>الحالة<select id="sCond"><option value="new">جديد</option><option value="used">مستعمل</option></select></label>
           <label>الكمية<input id="sStock" inputmode="numeric" value="1"></label>
         </div>
-        <div class="note net" id="sNet" aria-live="polite"></div>
         <label>المحافظة<select id="sCity"></select></label>
         <label id="sSellerBox">اسم المتجر أو البايع<input id="sSeller" maxlength="40"></label>
         <label>الوصف<textarea id="sDesc" rows="4" maxlength="600" placeholder="المقاس، الخامة، فترة الاستعمال، وأي عيوب"></textarea></label>
         <fieldset id="photoBox" hidden><legend>صور المنتج</legend>
           <div class="photo-row"><div id="photoList"></div><label class="photo-btn" id="photoAdd">اختار صور من جهازك<input id="sPhoto" type="file" accept="image/*" multiple></label></div>
           <p class="soft" id="photoHint"></p>
-          <p class="note" id="photoNote" hidden>الصور بتتحفظ في متصفحك بس، وما بتظهرش لحد تاني في النسخة التجريبية.</p>
+          <p class="note" >الصور بتتحفظ في متصفحك بس، وما بتظهرش لحد تاني في النسخة التجريبية.</p>
         </fieldset>
         <fieldset><legend id="picLegend">اختار شكل المنتج</legend><div id="pics" class="scroll pics"></div></fieldset>
-        <fieldset id="sFee" class="fee" hidden><legend>تحويل رسوم التطبيق</legend>
-          <p id="sPay"></p>
-          <label>رقم عملية التحويل<input id="sRef" maxlength="60" dir="ltr" autocomplete="off"></label>
-          <p class="soft">الزرار هيشتغل بعد ما تكتب رقم العملية، 6 خانات أو أكتر.</p>
-          <p class="soft" id="sTrial">دي نسخة تجريبية، فما تحوّلش فلوس حقيقية. اكتب أي رقم عشان تجرّب.</p>
-        </fieldset>
+        
         <p class="err" id="sErr" role="alert"></p>
         <button class="cta" id="sBtn">انشر المنتج</button>
       </form>
