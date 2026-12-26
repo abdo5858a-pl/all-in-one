@@ -54,8 +54,9 @@ const ready = (async () => {
 // الرابط الخاص بصاحب التطبيق: #owner-المفتاح. المفتاح بيتشال من العنوان على طول
 async function ownerLink() {
   const m = /^owner-(.+)$/.exec(route()); if (!m) return;
-  history.replaceState(history.state, '', '#home');
-  if (await api?.unlock?.(m[1])) { history.replaceState(history.state, '', '#admin'); filled = false; api.actAs('owner'); } else render();
+  history.replaceState(history.state, '', '#account');
+  if (await api?.unlock?.(m[1])) { history.replaceState(history.state, '', '#admin'); filled = false; } else history.replaceState(history.state, '', '#home');
+  render();
 }
 function sync() {
   if (api) { D = api.data; ME = api.me; $('photoBox').hidden = !api.canUpload; sellLabels(); if (editing !== null && $('pics').innerHTML) renderPics(); }
@@ -148,7 +149,7 @@ const views = {
   },
   messages() {
     const cs = D.convs.map(c => ({ c, last: D.msgs.filter(m => m.conv === c.id).at(-1) })).filter(x => x.last).sort((a, b) => b.last.at - a.last.at);
-    return `<section class="wrap"><h1>${t('الرسائل')}</h1>${cs.length ? cs.map(({ c, last }) => `<a class="conv" href="#chat-${c.id}">${pic(find(c.listing) || { img: 'package', cat: '' })}<span><b>${esc(t(other(c)))}</b><span class="meta">${esc(convName(c))}</span><span class="last">${last.from === ME.id ? t('إنت: ') : ''}${esc(last.text)}</span></span>${unread(c.id) ? `<i class="dot">${unread(c.id)}</i>` : ''}</a>`).join('') : empty('mobile_phone', t('مفيش رسائل لسه. افتح أي منتج ودوس "كلّم البايع".'), '#all', t('كل المنتجات'))}</section>`;
+    return `<section class="wrap"><h1>${t('الرسائل')}</h1>${cs.length ? cs.map(({ c, last }) => `<a class="conv" href="#chat-${c.id}">${pic(find(c.listing) || { img: 'package', cat: '' })}<span><b>${esc(t(other(c)))}</b><span class="meta">${esc(convName(c))}</span><span class="last">${last.from === ME.id ? t('إنت: ') : ''}${esc(last.auto ? t(last.text) : last.text)}</span></span>${unread(c.id) ? `<i class="dot">${unread(c.id)}</i>` : ''}</a>`).join('') : empty('mobile_phone', t('مفيش رسائل لسه. افتح أي منتج ودوس "كلّم البايع".'), '#all', t('كل المنتجات'))}</section>`;
   },
   done() {
     return `<section class="wrap">${empty('delivery_truck', `<strong>${t('طلبك اتسجل')}</strong><br>${t('البايع هيشوف طلبك ويأكده، والدفع كاش عند الاستلام.')}${api?.kind === 'demo' ? `<br><span class="soft">${t('دي نسخة تجريبية، فمفيش شحنة حقيقية هتوصل.')}</span>` : ''}`, '#account', t('شوف طلباتي'))}</section>`;
@@ -171,7 +172,7 @@ function renderChat(id) {
   if (chatId !== id) { chatId = id; shown = ''; $('chatText').value = ''; $('chatErr').textContent = ''; }
   const p = find(c.listing), ms = D.msgs.filter(m => m.conv === id);
   $('chatHead').innerHTML = `<a class="link" href="#messages">${t('كل الرسائل')}</a><h1>${esc(t(other(c)))}</h1>${p ? `<a class="about" href="#p-${p.id}">${pic(p)}<span>${esc(nm(p))}<br><b>${money(p.price)}</b></span></a>` : `<p class="soft">${esc(c.listingName)}</p>`}`;
-  const html = ms.map(m => `<li class="${m.from === ME.id ? 'me' : ''}"><p>${esc(m.text)}</p><time>${new Date(m.at).toLocaleString(lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</time></li>`).join('') || `<li class="soft">${t('ابدأ الكلام واسأل عن المنتج أو التوصيل.')}</li>`;
+  const html = ms.map(m => `<li class="${m.from === ME.id ? 'me' : ''}"><p>${esc(m.auto ? t(m.text) : m.text)}</p><time>${new Date(m.at).toLocaleString(lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</time></li>`).join('') || `<li class="soft">${t('ابدأ الكلام واسأل عن المنتج أو التوصيل.')}</li>`;
   if (html !== shown) { $('chatLog').innerHTML = shown = html; $('chatLog').scrollTop = 1e9; }
   if (unread(id) && !document.hidden) api.markRead(id).catch(() => { });
   return true;
@@ -310,13 +311,11 @@ function render() {
   document.querySelectorAll('#nav a, #msgLink').forEach(a => a.dataset.n === cur ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('backBar').hidden = r === 'home'; $('main').classList.toggle('sub', r !== 'home');
   $('installBox').hidden = !canInstall();
-  $('persona').hidden = api?.kind !== 'demo';
-  if (api?.kind === 'demo') $('persona').querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.as === ME.id); b.hidden = b.dataset.as === 'owner' && !api.owner; });
   $('aLock').hidden = !api?.lock;
 }
 // إعادة رسم بعد تغيير البيانات من غير ما نضيّع مكان المؤشر
 function refresh() {
-  const a = document.activeElement, key = a && ['data-q', 'data-fav', 'data-add', 'data-pause', 'data-as', 'data-shot'].find(k => a.hasAttribute?.(k));
+  const a = document.activeElement, key = a && ['data-q', 'data-fav', 'data-add', 'data-pause', 'data-shot'].find(k => a.hasAttribute?.(k));
   const sel = key && `[${key}="${CSS.escape(a.getAttribute(key))}"]` + (a.dataset.d ? `[data-d="${a.dataset.d}"]` : '');
   render();
   if (sel && !a.isConnected) document.querySelector('main ' + sel)?.focus({ preventScroll: true });
@@ -383,7 +382,6 @@ document.addEventListener('click', async e => {
   else if (d.shot) { shot = { id: route().slice(2), i: Number(d.shot) }; refresh(); }
   else if ('install' in d) install();
   else if (d.lock !== undefined) { api.lock(); go('home'); toast(t('اتخفت من الجهاز ده. افتح الرابط الخاص بيك عشان ترجع.')); }
-  else if (d.as) { filled = false; editing = '?'; api.actAs(d.as); }
   else if ('out' in d) { await api.signOut(); go('home'); }
   else if (d.chat || d.pause || d.rm || d.cancel || d.step || d.got || d.pay || d.block || d.unrate) {
     b.disabled = true;

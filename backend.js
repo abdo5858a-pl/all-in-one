@@ -1,5 +1,5 @@
 /* طبقة البيانات: نفس الواجهة لنسختين
-   demoBackend: تجربة بشخص واحد يبدّل بين مشتري وبايع وصاحب التطبيق
+   demoBackend: تجربة لزائر واحد بيشتري وبيبيع، والبايعين التانيين أمثلة
    liveBackend: حسابات حقيقية على Supabase */
 const blank = () => ({ listings: [], orders: [], convs: [], msgs: [], pays: [], reports: [], reviews: [], settings: { payTo: '', rate: 2, rates: {}, shipNear: SHIP_NEAR, shipFar: SHIP_FAR }, stats: null });
 const rateOf = (st, cat) => Math.min(50, Math.max(0, Number(st.rates[cat] ?? st.rate) || 0));
@@ -33,14 +33,13 @@ async function localPhotos(used) {
 
 /* ---------- النسخة التجريبية ---------- */
 async function demoBackend(onChange) {
-  const PERSONAS = { me: { id: 'me', name: 'أنا', admin: false }, shop: { id: 'shop', name: 'بايع تجريبي', admin: false }, owner: { id: 'owner', name: 'صاحب التطبيق', admin: true } };
+  const me = { id: 'me', name: 'أنا', admin: false };   // نفس الشخص بيشتري وبيبيع
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem('aio.' + k)) ?? d; } catch { return d; } };
   const write = (k, v) => { try { localStorage.setItem('aio.' + k, JSON.stringify(v)); } catch { } };
-  let me = PERSONAS[read('as', 'me')] || PERSONAS.me, raw = { over: {} }, doc = null, assets = null, photos = null, chain = Promise.resolve();
+  let raw = { over: {} }, doc = null, assets = null, photos = null, chain = Promise.resolve();
   // صفحة صاحب التطبيق بتظهر على الجهاز اللي اتفتح عليه الرابط الخاص بس. من غير سيرفر ده إخفاء، مش حماية كاملة
   const opens = async key => { try { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))].map(b => b.toString(16).padStart(2, '0')).join('') === OWNER_HASH; } catch { return false; } };
-  let owner = await opens(read('owner', ''));
-  if (me.admin && !owner) me = PERSONAS.me;
+  me.admin = await opens(read('owner', ''));
   const DEMO_PAY = 'محفظة تجريبية';
   const fresh = () => { const b = blank(); return { ...b, settings: { ...b.settings, payTo: DEMO_PAY }, over: {} }; };
   // بيانات من نسخة العمولة: المنتجات القديمة بتفضل ظاهرة، وتحويلات العمولة مالهاش لازمة
@@ -87,20 +86,21 @@ async function demoBackend(onChange) {
     const mineOr = (...ids) => ids.includes(me.id);
     const convs = raw.convs.filter(c => mineOr(c.buyer, c.seller)), sold = raw.orders.filter(o => o.status === 'delivered');
     return { ...raw, listings: everything().filter(p => !p.gone && ((!p.paused && !p.blocked && isPaid(p)) || p.sellerId === me.id || me.admin)), orders: raw.orders.filter(o => mineOr(o.buyer, o.seller)), convs, msgs: raw.msgs.filter(m => convs.some(c => c.id === m.conv)), pays: raw.pays.filter(p => me.admin || p.seller === me.id), reports: me.admin ? raw.reports.filter(r => r.open) : [],
-      stats: me.admin ? { users: 3, listings: everything().filter(p => !p.gone && !p.blocked && !p.paused && isPaid(p)).length, orders: raw.orders.filter(o => o.status !== 'cancelled').length, delivered: total(sold, o => o.total - o.ship), collected: total(raw.pays.filter(p => p.status === 'approved'), p => p.amount), waiting: total(raw.pays.filter(p => p.status === 'pending'), p => p.amount) } : null };
+      stats: me.admin ? { users: 1, listings: everything().filter(p => !p.gone && !p.blocked && !p.paused && isPaid(p)).length, orders: raw.orders.filter(o => o.status !== 'cancelled').length, delivered: total(sold, o => o.total - o.ship), collected: total(raw.pays.filter(p => p.status === 'approved'), p => p.amount), waiting: total(raw.pays.filter(p => p.status === 'pending'), p => p.amount) } : null };
   };
   // كل تعديل بيتحفظ الأول، ولو الحفظ فشل بيرجع زي ما كان
   const decide = (r, ok) => { r.status = ok ? 'approved' : 'rejected'; const p = everything().find(p => p.id === r.listing); if (ok && p) patch(p.id, { paidPrice: Math.max(p.paidPrice || 0, r.price) }); };
   // الزائر مالوش صاحب تطبيق يأكدله الرسوم، فبتتأكد لوحدها
-  if (!owner) raw.pays.filter(r => r.status === 'pending').forEach(r => decide(r, true));
+  // بيانات من أيام شريط التجربة: اللي اتعمل وإنت "بايع" أو "صاحب التطبيق" بقى بتاعك
+  raw.listings.forEach(p => { p.sellerId = 'me'; }); raw.pays.forEach(p => { p.seller = 'me'; });
+  raw.orders.forEach(o => { if (o.buyer === 'owner' || (o.buyer === 'shop' && o.seller === 'shop')) o.buyer = 'me'; });
+  if (!me.admin) raw.pays.filter(r => r.status === 'pending').forEach(r => decide(r, true));
   const change = async f => { const before = structuredClone(raw); try { const r = f(); await save(); onChange(); return r; } catch (e) { raw = before; onChange(); throw e; } };
   const api = {
-    kind: 'demo', saved: doc ? 'account' : 'browser', canUpload: !!photos, maxPhotos: 6, personas: Object.values(PERSONAS),
+    kind: 'demo', saved: doc ? 'account' : 'browser', canUpload: !!photos, maxPhotos: 6,
     get me() { return me; }, get data() { return view(); },
-    get owner() { return owner; },
-    async unlock(key) { if (await opens(key)) { owner = true; write('owner', key); } return owner; },
-    lock() { owner = false; write('owner', ''); this.actAs('me'); },
-    actAs(id) { if (id === 'owner' && !owner) return; me = PERSONAS[id]; write('as', id); onChange(); },
+    async unlock(key) { if (await opens(key)) { me.admin = true; write('owner', key); onChange(); } return me.admin; },
+    lock() { me.admin = false; write('owner', ''); onChange(); },
     photoUrl: id => !doc ? photos?.url(id) || 'img/package.webp' : /^[\w-]+$/.test(id) ? '/_blob/' + id : 'img/package.webp',
     upload: async blob => (await assets.upload(blob)).id,
     saveListing: p => change(() => {
@@ -136,19 +136,29 @@ async function demoBackend(onChange) {
     }),
     removeReview: id => change(() => { if (!me.admin) fail('not_allowed'); raw.reviews = raw.reviews.filter(r => r.id !== id); }),
     openConv: async p => raw.convs.find(c => c.listing === p.id && c.buyer === me.id)?.id || change(() => { const id = makeId('c'); raw.convs.unshift({ id, listing: p.id, listingName: p.name, buyer: me.id, seller: p.sellerId, buyerName: me.name, sellerName: p.seller, at: Date.now() }); return id; }),
-    send: (conv, text) => change(() => { raw.msgs.push({ id: makeId('m'), conv, from: me.id, text, at: Date.now(), read: false }); }),
+    send: (conv, text) => change(() => { 
+      raw.msgs.push({ id: makeId('m'), conv, from: me.id, text, at: Date.now(), read: false });
+      const other = raw.convs.find(c => c.id === conv)?.seller;
+      if (other !== me.id && !raw.msgs.some(m => m.conv === conv && m.from === other)) raw.msgs.push({ id: makeId('m'), conv, from: other, text: 'رد تلقائي: رسالتك وصلت. البايع ده مثال للعرض، فمفيش حد هيرد هنا.', auto: true, at: Date.now(), read: false });
+    }),
     markRead: conv => change(() => { raw.msgs.forEach(m => { if (m.conv === conv && m.from !== me.id) m.read = true; }); }),
     submitFee: (id, ref) => change(() => {
       const p = everything().find(p => p.id === id), amount = feeDue(raw.settings, p);
       if (!amount) fail('nothing_due'); if (raw.pays.some(x => x.listing === id && x.status === 'pending')) fail('pending');
       raw.pays.unshift({ id: makeId('r'), seller: me.id, sellerName: p.seller, listing: id, listingName: p.name, price: p.price, amount, ref, status: 'pending', at: Date.now() });
-      if (!owner) decide(raw.pays[0], true);
+      if (!me.admin) decide(raw.pays[0], true);
     }),
     decidePay: (id, ok) => change(() => decide(raw.pays.find(p => p.id === id), ok)),
     report: (p, reason) => change(() => { raw.reports.unshift({ id: makeId('b'), listing: p.id, listingName: p.name, reason, open: true, at: Date.now() }); }),
     block: (id, on) => change(() => { patch(id, { blocked: on }); raw.reports.forEach(r => { if (r.listing === id) r.open = false; }); }),
     saveSettings: s => change(() => { raw.settings = s; for (const p of everything()) if (!isPaid(p) && !rateOf(s, p.cat)) patch(p.id, { paidPrice: p.price }); })
   };
+  // البايعين اللي في العرض أمثلة، فطلباتهم بتتأكد بعد دقيقة وتطلع في الطريق بعد 3 دقايق
+  const move = () => {
+    const due = raw.orders.map(o => [o, Date.now() - o.at]).filter(([o, age]) => o.seller === 'shop' && ((o.status === 'placed' && age > 6e4) || (o.status === 'confirmed' && age > 18e4)));
+    if (due.length) change(() => due.forEach(([o, age]) => { o.status = age > 18e4 ? 'shipped' : 'confirmed'; })).catch(() => { });
+  };
+  setTimeout(move); setInterval(move, 1e4);
   return api;
 }
 

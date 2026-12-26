@@ -124,9 +124,6 @@ footer a{display:inline-block;margin-inline-end:16px;padding:6px 0;font-weight:6
 #toast.on{transform:translate(-50%,0);visibility:visible}#toast button,#toast a{color:#ffcb1f;font-weight:700;min-height:44px;display:inline-grid;align-items:center}
 
 #msgLink[aria-current]{background:var(--plum);color:var(--onplum)}
-#persona{background:var(--plum);color:var(--onplum);font-size:15px}
-#persona div{max-width:1240px;margin:auto;padding:4px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
-#persona button{min-height:44px;padding:0 12px;font-weight:700;border-radius:10px}#persona button[aria-pressed=true]{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:3px}
 .acts.start{justify-content:flex-start}.info .acts{justify-content:flex-start}
 .report summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;color:var(--soft)}.report label{margin-bottom:8px}
 .narrow{max-width:520px}
@@ -151,7 +148,7 @@ footer a{display:inline-block;margin-inline-end:16px;padding:6px 0;font-weight:6
   #nav a{flex:1;flex-direction:column;gap:0;font-size:13px;justify-content:center;padding:4px 2px;min-height:56px}
   #nav a[aria-current]{background:var(--panel)}#nav .badge{inset-inline-start:calc(50% + 4px)}
   #toast{bottom:82px}}
-@media(max-width:640px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}#persona div{padding:2px 16px}#persona span{flex-basis:100%;padding-top:4px}#persona button{padding:0 8px}.tools{gap:5px}.top{padding:8px 16px 10px;gap:8px 12px;flex-wrap:wrap}.top .tools{margin-inline-start:auto}#searchForm{order:3;flex:1 0 100%;max-width:none}html{scroll-padding-top:124px}.mark{height:52px}.wrap{padding:24px 16px}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.tools{gap:5px}.top{padding:8px 16px 10px;gap:8px 12px;flex-wrap:wrap}.top .tools{margin-inline-start:auto}#searchForm{order:3;flex:1 0 100%;max-width:none}html{scroll-padding-top:124px}.mark{height:52px}.wrap{padding:24px 16px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}.cats{gap:8px}.cats a{font-size:13px;padding:10px 4px 8px}.cats img{width:54px;height:54px}
   .product{grid-template-columns:minmax(0,1fr);gap:20px}.product .pic{aspect-ratio:4/3}.product .pic img:not(.photo){width:auto;height:78%}
   .shelf .xs{display:none}.filters label{flex-basis:calc(50% - 6px);max-width:none}
