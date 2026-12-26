@@ -141,12 +141,12 @@ async function liveBackend(onChange, cfg) {
   async function load() {
     const id = me?.id, none = Promise.resolve([]);
     const [ls, st, orders, convs, msgs, pays, reports, stats] = await Promise.all([
-      ok(sb.from('listings').select('*, profiles(name)').order('created_at', { ascending: false }).limit(1000)), ok(sb.from('settings').select('*').single()),
-      id ? ok(sb.from('orders').select('*, order_items(*), buyer:profiles!orders_buyer_id_fkey(name), seller:profiles!orders_seller_id_fkey(name)').order('created_at', { ascending: false }).limit(200)) : none,
-      id ? ok(sb.from('conversations').select('*, buyer:profiles!conversations_buyer_id_fkey(name), seller:profiles!conversations_seller_id_fkey(name)').order('created_at', { ascending: false }).limit(200)) : none,
-      id ? ok(sb.from('messages').select('*').order('created_at', { ascending: false }).limit(1000)) : none,
-      id ? ok(sb.from('payments').select('*, profiles(name)').order('created_at', { ascending: false }).limit(200)) : none,
-      me?.admin ? ok(sb.from('reports').select('*, listings(name)').eq('open', true).limit(200)) : none, me?.admin ? ok(sb.rpc('admin_stats')) : null]);
+      ok(sb.from('aio_listings').select('*, profiles:aio_profiles(name)').order('created_at', { ascending: false }).limit(1000)), ok(sb.from('aio_settings').select('*').single()),
+      id ? ok(sb.from('aio_orders').select('*, order_items:aio_order_items(*), buyer:aio_profiles!aio_orders_buyer_id_fkey(name), seller:aio_profiles!aio_orders_seller_id_fkey(name)').order('created_at', { ascending: false }).limit(200)) : none,
+      id ? ok(sb.from('aio_conversations').select('*, buyer:aio_profiles!aio_conversations_buyer_id_fkey(name), seller:aio_profiles!aio_conversations_seller_id_fkey(name)').order('created_at', { ascending: false }).limit(200)) : none,
+      id ? ok(sb.from('aio_messages').select('*').order('created_at', { ascending: false }).limit(1000)) : none,
+      id ? ok(sb.from('aio_payments').select('*, profiles:aio_profiles(name)').order('created_at', { ascending: false }).limit(200)) : none,
+      me?.admin ? ok(sb.from('aio_reports').select('*, listings:aio_listings(name)').eq('open', true).limit(200)) : none, me?.admin ? ok(sb.rpc('aio_admin_stats')) : null]);
     if (id !== me?.id) return;
     data = {
       listings: ls.map(listing), settings: { payTo: st.pay_to, rate: Number(st.fee_rate), rates: st.fee_rates, shipNear: st.ship_near, shipFar: st.ship_far }, stats,
@@ -162,10 +162,10 @@ async function liveBackend(onChange, cfg) {
     if (channel) { sb.removeChannel(channel); channel = null; }
     if (!s?.user) me = null;
     else {
-      const [name, admin] = await Promise.all([ok(sb.rpc('ensure_profile')), ok(sb.rpc('is_admin'))]);
+      const [name, admin] = await Promise.all([ok(sb.rpc('aio_ensure_profile')), ok(sb.rpc('aio_is_admin'))]);
       me = { id: s.user.id, name, admin };
       const soon = () => { clearTimeout(timer); timer = setTimeout(() => load().catch(() => { }), 250); };
-      channel = sb.channel('me'); for (const table of ['messages', 'orders', 'conversations']) channel.on('postgres_changes', { event: '*', schema: 'public', table }, soon); channel.subscribe();
+      channel = sb.channel('me'); for (const table of ['messages', 'orders', 'conversations']) channel.on('postgres_changes', { event: '*', schema: 'public', table: 'aio_' + table }, soon); channel.subscribe();
     }
     await load();
   }
@@ -175,22 +175,22 @@ async function liveBackend(onChange, cfg) {
   addEventListener('visibilitychange', () => { if (!document.hidden) load().catch(() => { }); });
   return {
     kind: 'live', canUpload: true, get me() { return me; }, get data() { return data; },
-    signUp: async (name, email, password) => { const { data: d, error } = await sb.auth.signUp({ email, password, options: { data: { name } } }); if (error) throw error; if (!d.session) return 'confirm'; await session(d.session); },
+    signUp: async (name, email, password) => { const { data: d, error } = await sb.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: location.origin + location.pathname } }); if (error) throw error; if (!d.session) return 'confirm'; await session(d.session); },
     signIn: async (email, password) => { const { data: d, error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; await session(d.session); },
     signOut: async () => { await sb.auth.signOut(); await session(null); },
-    photoUrl: p => sb.storage.from('photos').getPublicUrl(p).data.publicUrl,
-    upload: async blob => { const path = me.id + '/' + crypto.randomUUID() + '.jpg'; await ok(sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' })); return path; },
-    saveListing: async p => (await after(p.id ? sb.from('listings').update(row(p)).eq('id', p.id).select('id').single() : sb.from('listings').insert(row(p)).select('id').single())).id,
-    removeListing: id => after(sb.from('listings').delete().eq('id', id)),
-    placeOrder: (f, lines) => after(sb.rpc('place_order', { items: lines.map(l => ({ id: l.p.id, qty: l.qty })), name: f.name, phone: f.phone, gov: f.gov, address: f.address, note: f.note })),
-    setStatus: (id, s) => after(sb.rpc('set_order_status', { order_id: id, new_status: s })),
-    openConv: p => after(sb.rpc('open_conversation', { listing: p.id })),
-    send: (conv, text) => after(sb.from('messages').insert({ conv_id: conv, body: text })),
-    markRead: conv => after(sb.rpc('mark_read', { conv })),
-    submitFee: (id, ref) => after(sb.rpc('submit_fee', { listing: id, ref })),
-    decidePay: (id, yes) => after(sb.rpc('decide_payment', { payment: id, approve: yes })),
-    report: (p, reason) => after(sb.from('reports').insert({ listing_id: p.id, reason })),
-    block: (id, on) => after(sb.rpc('block_listing', { listing: id, block: on })),
-    saveSettings: s => after(sb.from('settings').update({ pay_to: s.payTo, fee_rate: s.rate, fee_rates: s.rates, ship_near: s.shipNear, ship_far: s.shipFar }).eq('id', 1))
+    photoUrl: p => sb.storage.from('aio-photos').getPublicUrl(p).data.publicUrl,
+    upload: async blob => { const path = me.id + '/' + crypto.randomUUID() + '.jpg'; await ok(sb.storage.from('aio-photos').upload(path, blob, { contentType: 'image/jpeg' })); return path; },
+    saveListing: async p => (await after(p.id ? sb.from('aio_listings').update(row(p)).eq('id', p.id).select('id').single() : sb.from('aio_listings').insert(row(p)).select('id').single())).id,
+    removeListing: id => after(sb.from('aio_listings').delete().eq('id', id)),
+    placeOrder: (f, lines) => after(sb.rpc('aio_place_order', { items: lines.map(l => ({ id: l.p.id, qty: l.qty })), name: f.name, phone: f.phone, gov: f.gov, address: f.address, note: f.note })),
+    setStatus: (id, s) => after(sb.rpc('aio_set_order_status', { order_id: id, new_status: s })),
+    openConv: p => after(sb.rpc('aio_open_conversation', { listing: p.id })),
+    send: (conv, text) => after(sb.from('aio_messages').insert({ conv_id: conv, body: text })),
+    markRead: conv => after(sb.rpc('aio_mark_read', { conv })),
+    submitFee: (id, ref) => after(sb.rpc('aio_submit_fee', { listing: id, ref })),
+    decidePay: (id, yes) => after(sb.rpc('aio_decide_payment', { payment: id, approve: yes })),
+    report: (p, reason) => after(sb.from('aio_reports').insert({ listing_id: p.id, reason })),
+    block: (id, on) => after(sb.rpc('aio_block_listing', { listing: id, block: on })),
+    saveSettings: s => after(sb.from('aio_settings').update({ pay_to: s.payTo, fee_rate: s.rate, fee_rates: s.rates, ship_near: s.shipNear, ship_far: s.shipFar }).eq('id', 1))
   };
 }
