@@ -92,7 +92,10 @@ const card = p => `<article class="card"><a href="#p-${p.id}">${pic(p)}<h3>${esc
 const empty = (img, text, href, label) => `<div class="empty"><img src="img/${img}.webp" alt=""><p>${text}</p>${href ? `<a class="cta" href="${href}">${label}</a>` : ''}</div>`;
 const qtyHtml = (id, q, max) => `<span class="qty"><button data-q="${id}" data-d="1" aria-label="${t('زوّد')}" ${q >= max ? 'disabled' : ''}>+</button><b>${q}</b><button data-q="${id}" data-d="-1" aria-label="${t('قلّل')}" ${q <= 1 ? 'disabled' : ''}>−</button></span>`;
 const totals = gov => { const s = subtotal(); return `<div><span>${t('المنتجات')}</span><b>${money(s)}</b></div>` + (gov ? `<div><span>${t('الشحن إلى {0}', esc(t(gov)))}${parcels() > 1 ? ` (${t('{0} بايعين', parcels())})` : ''}</span><b>${money(shipping(gov))}</b></div><div class="tot"><span>${t('الإجمالي')}</span><span>${money(s + shipping(gov))}</span></div>` : `<div class="soft"><span>${t('الشحن بيتحسب حسب المحافظة')}</span></div>`); };
-const subbed = () => !!ME && ME.end > Date.now();   // اشتراك البيع شغال
+const subbed = () => !!ME && ME.end > Date.now();   // الاشتراك شغال
+const may = role => !needsSub(role) || subbed();
+const subState = () => t(subbed() ? 'اشتراكك شغال لحد {0}.' : ME.end && SUB.who !== 'none' ? needsSub('sellers') ? 'اشتراكك خلص، ومنتجاتك مش ظاهرة للناس.' : 'اشتراكك خلص.'
+  : { sellers: 'الشراء مجاني. عشان تعرض منتجات محتاج اشتراك.', buyers: 'عرض المنتجات مجاني. عشان تطلب محتاج اشتراك.', all: 'عشان تبيع أو تشتري محتاج اشتراك.', none: 'البيع والشراء مجاني دلوقتي، ومش محتاج اشتراك.' }[SUB.who], ME.end ? day(ME.end) : '');
 
 let toastTimer;
 function toast(text, label, fn, ms = 5000) {
@@ -143,7 +146,7 @@ const views = {
     const fv = favs.map(find).filter(p => p && !p.paused && !p.blocked && p.on), bought = D.orders.filter(o => o.buyer === ME.id), sold = D.orders.filter(o => o.seller === ME.id), my = mine();
     const block = (title, body) => `<div class="block"><h2>${title}</h2>${body}</div>`, none = s => `<p class="soft">${s}</p>`;
     return `<section class="wrap"><div class="head"><h1>${esc(ME.name)}</h1><div class="acts">${api.admin ? `<a class="cta" href="#admin">${t('لوحة التحكم')}</a>` : ''}<a class="ghost" href="#messages">${t('الرسائل')}${unread() ? ` (${unread()})` : ''}</a>${canInstall() ? `<button class="ghost" data-install>${t('ثبّت التطبيق')}</button>` : ''}<button class="ghost" data-out>${t('خروج')}</button></div></div>
-      <div class="note subline"><span>${subbed() ? t('اشتراكك شغال لحد {0}.', day(ME.end)) : t(ME.end ? 'اشتراكك خلص، ومنتجاتك مش ظاهرة للناس.' : 'الشراء مجاني. عشان تبيع محتاج اشتراك شهري.')}</span><a class="link" href="#subscribe">${t(ME.end ? 'جدّد الاشتراك' : 'اشترك عشان تبيع')}</a></div>
+      <div class="note subline"><span>${subState()}</span>${SUB.who === 'none' ? '' : `<a class="link" href="#subscribe">${t(ME.end ? 'جدّد الاشتراك' : 'اشترك')}</a>`}</div>
       <p class="soft small">${t('بياناتك محفوظة على المتصفح ده بس، ومش هتظهر على جهاز تاني.')}</p>
       ${sold.length ? block(t('طلبات جاية لك'), sold.map(o => orderCard(o, true)).join('')) : ''}
       ${block(t('منتجاتي المعروضة'), (my.length ? my.map(p => `<div class="line"><a href="#p-${p.id}" aria-hidden="true" tabindex="-1">${pic(p)}</a><div><h3><a href="#p-${p.id}">${esc(nm(p))}</a></h3><div class="meta">${money(p.price)}${t('، ')}${p.blocked ? t('محظور') : p.paused ? t('موقوف') : !p.on ? t('مختفي لحد ما تفعّل الاشتراك') : t('معروض للبيع')}</div></div><div class="end"><a class="link" href="#edit-${p.id}">${t('تعديل')}</a><button class="link" data-pause="${p.id}">${p.paused ? t('رجّعه للعرض') : t('وقّف العرض')}</button><button class="link danger" data-rm="${p.id}">${t('حذف')}</button></div></div>`).join('') : none(t('لسه ما عرضتش منتجات.'))) + `<p style="margin-top:16px"><a class="cta" href="#sell">${t('اعرض منتج جديد')}</a></p>`)}
@@ -179,21 +182,21 @@ function renderChat(id) {
   return true;
 }
 
-/* ---------- اشتراك البايع ---------- */
+/* ---------- الاشتراك ---------- */
 const siteUrl = () => location.origin + location.pathname;
 const waUrl = (to, text) => 'https://wa.me/' + to + '?text=' + encodeURIComponent(text);
 function renderSub() {
-  $('uState').textContent = subbed() ? t('اشتراكك شغال لحد {0}.', day(ME.end)) : t(ME.end ? 'اشتراكك خلص، ومنتجاتك مش ظاهرة للناس.' : 'عشان تعرض منتجات محتاج اشتراك. الشراء مجاني لكل الناس.');
+  $('uState').textContent = subState(); $('uMore').hidden = SUB.who === 'none';
   $('uPrice').textContent = SUB.price ? t('{0} كل {1} يوم', money(SUB.price), SUB.days) : t('الاشتراك مدته {0} يوم.', SUB.days);
   $('uAcc').textContent = showAcc(ME.id); $('uName').textContent = ME.name;
   $('uAsk').hidden = !SUB.whatsapp; $('uNone').hidden = !!SUB.whatsapp;
   // نص الطلب بالعربي دايمًا لأنه رايح لصاحب التطبيق، والرابط بيفتحله توليد الكود جاهز
-  $('uAsk').href = waUrl(SUB.whatsapp, `أهلًا، عايز أشترك كبايع في All in One.\nاسم المستخدم: ${ME.name}\nرقم الحساب: ${showAcc(ME.id)}\n\nلصاحب التطبيق، افتح الرابط ده عشان تولّد الكود:\n${siteUrl()}#sub-${ME.id}-${encodeURIComponent(ME.name)}`);
+  $('uAsk').href = waUrl(SUB.whatsapp, `أهلًا، عايز أشترك في All in One.\nاسم المستخدم: ${ME.name}\nرقم الحساب: ${showAcc(ME.id)}\n\nلصاحب التطبيق، افتح الرابط ده عشان تولّد الكود:\n${siteUrl()}#sub-${ME.id}-${encodeURIComponent(ME.name)}`);
 }
 $('codeForm').addEventListener('submit', e => {
   e.preventDefault(); const code = $('uCode').value.trim();
   if (!check('uErr', [['uCode', code.length > 9, t('اكتب الكود اللي وصلك.')]])) return;
-  busy($('uBtn'), 'uErr', async () => { const end = await api.redeem(code); $('uCode').value = ''; go('account'); setTimeout(() => toast(t('الاشتراك اتفعّل لحد {0}.', day(end)), t('اعرض منتج'), () => go('sell')), 100); });
+  busy($('uBtn'), 'uErr', async () => { const end = await api.redeem(code); $('uCode').value = ''; go('account'); setTimeout(() => toast(t('الاشتراك اتفعّل لحد {0}.', day(end)), t(needsSub('sellers') ? 'اعرض منتج' : 'ابدأ التسوق'), () => go(needsSub('sellers') ? 'sell' : 'all')), 100); });
 });
 
 /* ---------- لوحة صاحب التطبيق ---------- */
@@ -204,10 +207,36 @@ function renderAdmin() {
   $('aStats').innerHTML = [['دخل الاشتراكات', money(s.income)], ['أكواد اتولّدت', s.codes], ['مبيعات اتسلّمت', money(s.delivered)], ['طلبات', s.orders], ['منتجات معروضة', s.listings], ['حسابات', s.users]].map(([k, v]) => `<div><dt>${t(k)}</dt><dd>${v}</dd></div>`).join('');
   $('aCodes').innerHTML = D.codes.length ? D.codes.map(c => `<div class="order"><header><span>${esc(c.name)}</span><span>${money(c.paid)}</span></header><p class="soft">${t('حساب')} <bdi dir="ltr">${showAcc(esc(c.acc))}</bdi>${t('، ')}${day(c.at)}</p><p class="code" dir="ltr">${esc(c.code)}</p><div class="acts start"><a class="cta" href="${esc(waUrl('', codeText(c)))}" target="_blank" rel="noopener">${t('ابعته على واتساب')}</a><button class="ghost" data-copy="${esc(c.code)}">${t('انسخ الكود')}</button></div></div>`).join('') : `<p class="soft">${t('لسه ما ولّدتش أكواد.')}</p>`;
   $('aReports').innerHTML = D.reports.length ? D.reports.map(r => `<div class="order"><header><a href="#p-${esc(r.listing)}">${esc(r.listingName)}</a><span>${day(r.at)}</span></header><p>${esc(r.reason)}</p><div class="acts start"><button class="cta" data-block="${esc(r.listing)}" data-on="1">${t('احظر المنتج')}</button><button class="link" data-block="${esc(r.listing)}" data-on="">${t('البلاغ مش صحيح')}</button></div></div>`).join('') : `<p class="soft">${t('مفيش بلاغات.')}</p>`;
-  if (!filled) { filled = true; $('aNear').value = D.settings.shipNear; $('aFar').value = D.settings.shipFar; if (!$('cPaid').value) $('cPaid').value = SUB.price || ''; }
+  if (!filled) { filled = true; fillSub(); nextFile(); $('aNear').value = D.settings.shipNear; $('aFar').value = D.settings.shipFar; }
   return true;
 }
 
+// التغيير بيتكتب في ملف جديد على جيت هب، وصاحب المستودع هو اللي بيحفظه من هناك
+let fileNo = 0, waiting = 0;
+function fillSub() { $('gWa').value = SUB.whatsapp; $('gPrice').value = SUB.price || ''; $('gDays').value = SUB.days; $('gWho').value = SUB.who; $('cPaid').value = SUB.price || ''; delete $('subForm').dataset.dirty; }
+$('subForm').addEventListener('input', () => { $('subForm').dataset.dirty = 1; });
+async function nextFile() {
+  fileNo = await api.loadSettings() + 1;
+  if (!$('subForm').dataset.dirty) fillSub();
+  // القايمة من جيت هب نفسه أحدث من الموقع لو فيه تغيير لسه بيتنشر
+  try { const r = await fetch(`https://api.github.com/repos/${REPO}/contents/settings`); if (r.ok) fileNo = Math.max(fileNo, ...(await r.json()).map(f => parseInt(f.name) + 1 || 0)); } catch { }
+}
+async function watchFile(n) {
+  clearTimeout(waiting);
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => { waiting = setTimeout(r, 15000); });
+    if (await api.loadSettings() >= n) { filled = false; $('gState').textContent = t('التغيير وصل لكل الناس.'); render(); return; }
+  }
+}
+$('subForm').addEventListener('submit', e => {
+  e.preventDefault(); const wa = digits($('gWa').value).replace(/\D/g, '').replace(/^00/, '').replace(/^0(?=1\d{9}$)/, '20'), days = num($('gDays').value), price = num($('gPrice').value);
+  if (!check('gErr', [['gWa', !wa || (/^[1-9]\d{7,14}$/.test(wa)), t('اكتب رقم واتساب صحيح، ولو مش مصري ابدأ بكود الدولة.')], ['gPrice', price >= 0, t('اكتب سعر صحيح.')], ['gDays', days >= 1 && days <= 366, t('المدة من يوم لحد 366 يوم.')]])) return;
+  const text = JSON.stringify({ whatsapp: wa, price, days, who: $('gWho').value }, null, 2) + '\n';
+  navigator.clipboard?.writeText(text).catch(() => { });
+  $('gLink').href = `https://github.com/${REPO}/new/main/settings?filename=${fileNo || 1}.json&value=${encodeURIComponent(text)}`;
+  $('gText').textContent = text; $('gNext').hidden = false; $('gState').textContent = ''; $('gNext').scrollIntoView({ block: 'center' });
+});
+$('gLink').addEventListener('click', () => { $('gState').textContent = t('بعد ما تحفظ هناك، التغيير بيوصل خلال دقيقة أو اتنين. سيب الصفحة دي مفتوحة وهقولك لما يوصل.'); watchFile(fileNo); });
 const codeText = c => `أهلًا ${c.name}، ده كود اشتراكك في All in One:\n\n${c.code}\n\nافتح الرابط ده وإنت مسجّل دخول باسم ${c.name}، والكود هيتكتب لوحده:\n${siteUrl()}#code-${c.code}\n\nالكود بيشتغل لحسابك إنت بس، وفعّله خلال 7 أيام.`;
 // رسالة المشترك لو اتلصقت كاملة في أي خانة، بناخد منها الاسم ورقم الحساب
 for (const id of ['cName', 'cAcc']) $(id).addEventListener('paste', e => {
@@ -303,7 +332,7 @@ function render() {
   if (list) { show = 'listView'; renderList(r); }
   else if (r === 'admin' && renderAdmin()) show = 'adminView';
   else if (gated && !ME) { if (state === 'ready') show = 'loginView'; else html = `<section class="wrap"><p role="status">${state === 'loading' ? t('بنحمّل بياناتك…') : t('مش قادرين نوصل للبيانات. اتأكد من الاتصال وافتح الصفحة تاني.')}</p></section>`; }
-  else if (r === 'subscribe' || (r === 'sell' && !subbed())) { show = 'subView'; renderSub(); }
+  else if (r === 'subscribe' || (r === 'sell' && !may('sellers')) || (r === 'checkout' && !may('buyers'))) { show = 'subView'; renderSub(); }
   else if (r === 'sell' || (r.startsWith('edit-') && mine().some(p => p.id === r.slice(5)))) { show = 'sellView'; openSell(r.startsWith('edit-') ? r.slice(5) : ''); }
   else if (r === 'checkout' && lines().length) { show = 'checkoutView'; $('oSum').innerHTML = lines().map(l => `<div><span>${esc(nm(l.p))} × ${l.qty}</span><span>${money(l.p.price * l.qty)}</span></div>`).join('') + totals($('oGov').value); }
   else if (r.startsWith('chat-') && renderChat(r.slice(5))) show = 'chatView';
@@ -319,7 +348,7 @@ function render() {
   if (show !== 'chatView') chatId = ''; if (show !== 'adminView') filled = false;
   const badge = (id, n) => { $(id).textContent = n; $(id).hidden = !n; };
   badge('count', lines().reduce((s, l) => s + l.qty, 0)); badge('msgCount', unread()); badge('accCount', ME ? newSales() : 0);
-  const cur = list || r.startsWith('p-') ? 'all' : /^(sell|subscribe|edit-)/.test(r) ? 'sell' : /^(cart|checkout)$/.test(r) ? 'cart' : /^(account|done-|admin|rate-)/.test(r) ? 'account' : /^(messages|chat-)/.test(r) ? 'messages' : 'home';
+  const cur = list || r.startsWith('p-') ? 'all' : /^(sell|edit-)/.test(r) ? 'sell' : /^(cart|checkout)$/.test(r) ? 'cart' : /^(account|subscribe|done-|admin|rate-)/.test(r) ? 'account' : /^(messages|chat-)/.test(r) ? 'messages' : 'home';
   document.querySelectorAll('#nav a, #msgLink').forEach(a => a.dataset.n === cur ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('backBar').hidden = r === 'home'; $('main').classList.toggle('sub', r !== 'home');
   $('installBox').hidden = !canInstall();

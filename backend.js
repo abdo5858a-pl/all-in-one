@@ -55,6 +55,24 @@ async function localPhotos(used) {
   };
 }
 
+/* ---------- إعدادات الاشتراك: ملفات مترقّمة في المستودع، وكل تغيير بيضيف ملف جديد ---------- */
+const needsSub = role => SUB.who === 'all' || SUB.who === role;   // role: sellers أو buyers
+function useSettings(s) {
+  if (/^\d{8,15}$/.test(s?.whatsapp) || s?.whatsapp === '') SUB.whatsapp = s.whatsapp;
+  if (s?.price >= 0) SUB.price = Math.floor(s.price);
+  if (s?.days >= 1 && s.days <= 366) SUB.days = Math.floor(s.days);
+  if (['sellers', 'buyers', 'all', 'none'].includes(s?.who)) SUB.who = s.who;
+}
+// بنكمّل من آخر رقم الجهاز شافه، لحد أول رقم مش موجود
+async function latestSettings(from) {
+  let n = Math.max(0, from - 1), last = null;
+  for (;;) {
+    const r = await fetch(`settings/${n + 1}.json`, { cache: 'no-cache' }); if (!r.ok) break;
+    n++; try { last = await r.json(); } catch { }
+  }
+  return { n, last };
+}
+
 /* ---------- الحسابات والبيانات ---------- */
 async function localBackend(onChange) {
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem('aio.' + k)) ?? d; } catch { return d; } };
@@ -73,7 +91,7 @@ async function localBackend(onChange) {
   let me = raw.users.find(u => u.id === read('user', '')) || null;
   // المتصفح ممكن يمنع التخزين (تصفح خاص مثلًا)، ساعتها بيفضل اختيار الأشكال الجاهزة بس
   const photos = await localPhotos(new Set([...raw.listings, ...Object.values(raw.over), ...raw.orders.flatMap(o => o.items)].flatMap(photosOf))).catch(() => null);
-  const active = id => id === 'shop' || (raw.users.find(u => u.id === id)?.end || 0) > Date.now();
+  const active = id => id === 'shop' || !needsSub('sellers') || (raw.users.find(u => u.id === id)?.end || 0) > Date.now();
   // on: المنتج بيظهر للناس طول ما اشتراك البايع شغال
   const everything = () => [...raw.listings, ...PRODUCTS.map(p => ({ ...p, sellerId: 'shop', at: 0, ...raw.over[p.id] }))].map(p => ({ ...p, on: active(p.sellerId) }));
   const patch = (id, f) => { const i = raw.listings.findIndex(p => p.id === id); if (i >= 0) raw.listings[i] = { ...raw.listings[i], ...f }; else raw.over[id] = { ...raw.over[id], ...f }; };
@@ -88,8 +106,13 @@ async function localBackend(onChange) {
   // كل تعديل بيتحفظ الأول، ولو الحفظ فشل بيرجع زي ما كان
   const change = async f => { const before = structuredClone(raw); try { const r = f(); localStorage.setItem('aio.market', JSON.stringify(raw)); onChange(); return r; } catch (e) { raw = before; if (me) me = raw.users.find(u => u.id === me.id) || null; onChange(); throw e; } };
   const enter = u => { me = u; write('user', u ? u.id : ''); onChange(); };
+  const seen = read('sub', { n: 0 }); useSettings(seen.last);
+  const loadSettings = async () => {
+    try { const { n, last } = await latestSettings(seen.n); if (n && last) { seen.n = n; seen.last = last; write('sub', seen); useSettings(last); onChange(); } } catch { }
+    return seen.n;
+  };
   const api = {
-    canUpload: !!photos, maxPhotos: 6,
+    loadSettings, canUpload: !!photos, maxPhotos: 6,
     get me() { return me && { id: me.id, name: me.name, end: me.end || 0 }; }, get admin() { return !!ownerKey; }, get data() { return view(); },
     async signUp(name, pass) {
       if (raw.users.some(u => userKey(u.name) === userKey(name))) fail('user_taken');
@@ -131,6 +154,7 @@ async function localBackend(onChange) {
     removeListing: id => change(() => patch(id, { gone: true })),
     restoreListing: id => change(() => patch(id, { gone: false })),
     placeOrder: (form, lines) => change(() => {
+      if (needsSub('buyers') && !(me.end > Date.now())) fail('no_sub');
       const groups = {}, ids = [];
       for (const { p, qty } of lines) { if (p.stock < qty || p.sellerId === me.id) fail('unavailable'); (groups[p.sellerId === 'shop' ? 'shop|' + p.seller : p.sellerId] ||= []).push({ p, qty }); }
       for (const g of Object.values(groups)) {
@@ -169,6 +193,6 @@ async function localBackend(onChange) {
     const due = raw.orders.map(o => [o, Date.now() - o.at]).filter(([o, age]) => o.seller === 'shop' && ((o.status === 'placed' && age > 6e4) || (o.status === 'confirmed' && age > 18e4)));
     if (due.length) change(() => due.forEach(([o, age]) => { o.status = age > 18e4 ? 'shipped' : 'confirmed'; })).catch(() => { });
   };
-  setTimeout(move); setInterval(move, 1e4);
+  setTimeout(loadSettings); setTimeout(move); setInterval(move, 1e4);
   return api;
 }

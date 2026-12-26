@@ -77,9 +77,10 @@
   </section>
 
   <section id="subView" class="wrap" hidden>
-    <h1>اشتراك البايع</h1>
+    <h1>الاشتراك الشهري</h1>
     <div class="narrow subs">
       <p id="uState"></p>
+      <div id="uMore" class="subs">
       <p class="price" id="uPrice"></p>
       <ol>
         <li>ابعت طلب الاشتراك لصاحب التطبيق على واتساب، والرسالة هتكون مكتوبة جاهزة.</li>
@@ -94,6 +95,7 @@
         <p class="err" id="uErr" role="alert"></p>
         <button class="cta" id="uBtn">فعّل الاشتراك</button>
       </form>
+      </div>
       <p class="soft">دي نسخة تجريبية: المنتجات اللي بتعرضها بتظهر على جهازك إنت بس.</p>
     </div>
   </section>
@@ -111,6 +113,20 @@
       </form>
       <div id="aCodes"></div></div>
     <div class="block"><h2>بلاغات عن منتجات</h2><div id="aReports"></div></div>
+    <div class="block"><h2>إعدادات الاشتراك</h2>
+      <form id="subForm" class="form narrow" novalidate>
+        <label>رقم الواتساب<input id="gWa" type="tel" dir="ltr" autocomplete="off" placeholder="01xxxxxxxxx"></label>
+        <div class="row"><label>سعر الاشتراك بالجنيه<input id="gPrice" inputmode="numeric" autocomplete="off"></label><label>مدته بالأيام<input id="gDays" inputmode="numeric" autocomplete="off"></label></div>
+        <label>مين محتاج يشترك؟<select id="gWho"><option value="sellers">البايعين بس</option><option value="buyers">المشترين بس</option><option value="all">البايعين والمشترين</option><option value="none">محدش، الموقع مجاني</option></select></label>
+        <p class="err" id="gErr" role="alert"></p>
+        <button class="cta" id="gBtn">جهّز التغيير</button>
+      </form>
+      <div class="note narrow steps" id="gNext" hidden>
+        <p>فاضل خطوة عشان التغيير يوصل لكل الناس: افتح جيت هب ودوس Commit changes مرتين. لو الصفحة فتحت فاضية، الصق الكلام ده فيها:</p>
+        <p class="code" id="gText" dir="ltr"></p>
+        <a class="cta" id="gLink" target="_blank" rel="noopener">افتح جيت هب</a>
+        <p id="gState" role="status"></p>
+      </div></div>
     <div class="block"><h2>تكلفة الشحن</h2>
       <form id="adminForm" class="form narrow" novalidate>
         <div class="row"><label>شحن القاهرة الكبرى<input id="aNear" inputmode="numeric"></label><label>شحن باقي المحافظات<input id="aFar" inputmode="numeric"></label></div>
