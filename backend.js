@@ -37,6 +37,10 @@ async function demoBackend(onChange) {
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem('aio.' + k)) ?? d; } catch { return d; } };
   const write = (k, v) => { try { localStorage.setItem('aio.' + k, JSON.stringify(v)); } catch { } };
   let me = PERSONAS[read('as', 'me')] || PERSONAS.me, raw = { over: {} }, doc = null, assets = null, photos = null, chain = Promise.resolve();
+  // صفحة صاحب التطبيق بتظهر على الجهاز اللي اتفتح عليه الرابط الخاص بس. من غير سيرفر ده إخفاء، مش حماية كاملة
+  const opens = async key => { try { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))].map(b => b.toString(16).padStart(2, '0')).join('') === OWNER_HASH; } catch { return false; } };
+  let owner = await opens(read('owner', ''));
+  if (me.admin && !owner) me = PERSONAS.me;
   const DEMO_PAY = 'محفظة تجريبية';
   const fresh = () => { const b = blank(); return { ...b, settings: { ...b.settings, payTo: DEMO_PAY }, over: {} }; };
   // بيانات من نسخة العمولة: المنتجات القديمة بتفضل ظاهرة، وتحويلات العمولة مالهاش لازمة
@@ -86,11 +90,17 @@ async function demoBackend(onChange) {
       stats: me.admin ? { users: 3, listings: everything().filter(p => !p.gone && !p.blocked && !p.paused && isPaid(p)).length, orders: raw.orders.filter(o => o.status !== 'cancelled').length, delivered: total(sold, o => o.total - o.ship), collected: total(raw.pays.filter(p => p.status === 'approved'), p => p.amount), waiting: total(raw.pays.filter(p => p.status === 'pending'), p => p.amount) } : null };
   };
   // كل تعديل بيتحفظ الأول، ولو الحفظ فشل بيرجع زي ما كان
+  const decide = (r, ok) => { r.status = ok ? 'approved' : 'rejected'; const p = everything().find(p => p.id === r.listing); if (ok && p) patch(p.id, { paidPrice: Math.max(p.paidPrice || 0, r.price) }); };
+  // الزائر مالوش صاحب تطبيق يأكدله الرسوم، فبتتأكد لوحدها
+  if (!owner) raw.pays.filter(r => r.status === 'pending').forEach(r => decide(r, true));
   const change = async f => { const before = structuredClone(raw); try { const r = f(); await save(); onChange(); return r; } catch (e) { raw = before; onChange(); throw e; } };
   const api = {
     kind: 'demo', saved: doc ? 'account' : 'browser', canUpload: !!photos, maxPhotos: 6, personas: Object.values(PERSONAS),
     get me() { return me; }, get data() { return view(); },
-    actAs(id) { me = PERSONAS[id]; write('as', id); onChange(); },
+    get owner() { return owner; },
+    async unlock(key) { if (await opens(key)) { owner = true; write('owner', key); } return owner; },
+    lock() { owner = false; write('owner', ''); this.actAs('me'); },
+    actAs(id) { if (id === 'owner' && !owner) return; me = PERSONAS[id]; write('as', id); onChange(); },
     photoUrl: id => !doc ? photos?.url(id) || 'img/package.webp' : /^[\w-]+$/.test(id) ? '/_blob/' + id : 'img/package.webp',
     upload: async blob => (await assets.upload(blob)).id,
     saveListing: p => change(() => {
@@ -132,8 +142,9 @@ async function demoBackend(onChange) {
       const p = everything().find(p => p.id === id), amount = feeDue(raw.settings, p);
       if (!amount) fail('nothing_due'); if (raw.pays.some(x => x.listing === id && x.status === 'pending')) fail('pending');
       raw.pays.unshift({ id: makeId('r'), seller: me.id, sellerName: p.seller, listing: id, listingName: p.name, price: p.price, amount, ref, status: 'pending', at: Date.now() });
+      if (!owner) decide(raw.pays[0], true);
     }),
-    decidePay: (id, ok) => change(() => { const r = raw.pays.find(p => p.id === id); r.status = ok ? 'approved' : 'rejected'; const p = everything().find(p => p.id === r.listing); if (ok && p) patch(p.id, { paidPrice: Math.max(p.paidPrice || 0, r.price) }); }),
+    decidePay: (id, ok) => change(() => decide(raw.pays.find(p => p.id === id), ok)),
     report: (p, reason) => change(() => { raw.reports.unshift({ id: makeId('b'), listing: p.id, listingName: p.name, reason, open: true, at: Date.now() }); }),
     block: (id, on) => change(() => { patch(id, { blocked: on }); raw.reports.forEach(r => { if (r.listing === id) r.open = false; }); }),
     saveSettings: s => change(() => { raw.settings = s; for (const p of everything()) if (!isPaid(p) && !rateOf(s, p.cat)) patch(p.id, { paidPrice: p.price }); })

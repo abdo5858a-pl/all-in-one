@@ -49,8 +49,14 @@ const ready = (async () => {
     } else api = await demoBackend(sync);
     state = 'ready';
   } catch (e) { console.error(e); state = 'error'; }
-  sync();
+  await ownerLink(); sync();
 })();
+// الرابط الخاص بصاحب التطبيق: #owner-المفتاح. المفتاح بيتشال من العنوان على طول
+async function ownerLink() {
+  const m = /^owner-(.+)$/.exec(route()); if (!m) return;
+  history.replaceState(history.state, '', '#home');
+  if (await api?.unlock?.(m[1])) { history.replaceState(history.state, '', '#admin'); filled = false; api.actAs('owner'); } else render();
+}
 function sync() {
   if (api) { D = api.data; ME = api.me; $('photoBox').hidden = !api.canUpload; sellLabels(); if (editing !== null && $('pics').innerHTML) renderPics(); }
   refresh();
@@ -305,7 +311,8 @@ function render() {
   $('backBar').hidden = r === 'home'; $('main').classList.toggle('sub', r !== 'home');
   $('installBox').hidden = !canInstall();
   $('persona').hidden = api?.kind !== 'demo';
-  if (api?.kind === 'demo') $('persona').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.as === ME.id));
+  if (api?.kind === 'demo') $('persona').querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.as === ME.id); b.hidden = b.dataset.as === 'owner' && !api.owner; });
+  $('aLock').hidden = !api?.lock;
 }
 // إعادة رسم بعد تغيير البيانات من غير ما نضيّع مكان المؤشر
 function refresh() {
@@ -321,6 +328,7 @@ let step = history.state?.step ?? 0;
 const scrolls = {}, mark = () => history.replaceState({ step }, '');
 if (history.state?.step == null) mark();
 addEventListener('hashchange', () => {
+  if (route().startsWith('owner-')) return ownerLink();
   scrolls[step] = scrollY;
   const known = history.state?.step; if (known == null) { step++; mark(); delete scrolls[step]; } else step = known;
   $('toast').classList.remove('on'); render(); scrollTo(0, known == null ? 0 : scrolls[step] || 0); $('main').focus({ preventScroll: true });
@@ -374,6 +382,7 @@ document.addEventListener('click', async e => {
   else if (d.drop) { photos = photos.filter((_, j) => j !== Number(d.drop)); renderPics(); (document.querySelector('#photoList .drop') || $('sPhoto')).focus(); }
   else if (d.shot) { shot = { id: route().slice(2), i: Number(d.shot) }; refresh(); }
   else if ('install' in d) install();
+  else if (d.lock !== undefined) { api.lock(); go('home'); toast(t('اتخفت من الجهاز ده. افتح الرابط الخاص بيك عشان ترجع.')); }
   else if (d.as) { filled = false; editing = '?'; api.actAs(d.as); }
   else if ('out' in d) { await api.signOut(); go('home'); }
   else if (d.chat || d.pause || d.rm || d.cancel || d.step || d.got || d.pay || d.block || d.unrate) {
@@ -458,7 +467,7 @@ $('chatText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shi
 $('payForm').addEventListener('submit', e => {
   e.preventDefault(); const id = payFor, ref = $('pRef').value.trim();
   if (!check('pErr', [['pRef', ref.length > 3, t('اكتب رقم عملية التحويل.')]])) return;
-  busy($('pBtn'), 'pErr', async () => { await api.submitFee(id, ref); go('account'); setTimeout(() => toast(t('اتبعت، والمنتج هيظهر بعد تأكيد التحويل.')), 100); });
+  busy($('pBtn'), 'pErr', async () => { await api.submitFee(id, ref); go('account'); setTimeout(() => toast(t(find(id) && isPaid(find(id)) ? 'الرسوم اتأكدت لوحدها عشان دي نسخة تجريبية، والمنتج ظهر للبيع.' : 'اتبعت، والمنتج هيظهر بعد تأكيد التحويل.')), 100); });
 });
 $('adminForm').addEventListener('submit', e => {
   e.preventDefault(); const dec = v => v.trim() === '' ? NaN : Number(digits(v).replace(/[٫,]/, '.')), good = n => n >= 0 && n <= 50, rate = dec($('aRate').value), msg = t('النسبة من 0 لحد 50%.');
