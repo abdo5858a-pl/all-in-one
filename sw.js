@@ -1,0 +1,15 @@
+// الموقع بيفتح من غير نت بآخر نسخة اتحملت. الشبكة الأول دايمًا عشان التحديثات توصل على طول.
+const CACHE = 'aio-55ae4390ad', FILES = ["./", "style.css", "data.js", "en.js", "config.js", "backend.js", "app.js", "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "img/artist_palette.webp", "img/automobile.webp", "img/baby_bottle.webp", "img/backpack.webp", "img/bed.webp", "img/bicycle.webp", "img/billed_cap.webp", "img/books.webp", "img/boxing_glove.webp", "img/bread.webp", "img/camera_with_flash.webp", "img/candle.webp", "img/chair.webp", "img/chocolate_bar.webp", "img/coat.webp", "img/computer_mouse.webp", "img/cooking.webp", "img/couch_and_lamp.webp", "img/delivery_truck.webp", "img/desktop_computer.webp", "img/dress.webp", "img/flashlight.webp", "img/guitar.webp", "img/hammer.webp", "img/handbag.webp", "img/headphone.webp", "img/high_heeled_shoe.webp", "img/hiking_boot.webp", "img/honey_pot.webp", "img/hot_beverage.webp", "img/jeans.webp", "img/joystick.webp", "img/keyboard.webp", "img/kitchen_knife.webp", "img/kite.webp", "img/ladder.webp", "img/laptop.webp", "img/lipstick.webp", "img/lotion_bottle.webp", "img/luggage.webp", "img/mango.webp", "img/mirror.webp", "img/mobile_phone.webp", "img/motor_scooter.webp", "img/notebook.webp", "img/olive.webp", "img/package.webp", "img/potted_plant.webp", "img/printer.webp", "img/puzzle_piece.webp", "img/radio.webp", "img/ring.webp", "img/running_shoe.webp", "img/scarf.webp", "img/screwdriver.webp", "img/shopping_bags.webp", "img/shopping_cart.webp", "img/skateboard.webp", "img/soap.webp", "img/soccer_ball.webp", "img/studio_microphone.webp", "img/sunglasses.webp", "img/t_shirt.webp", "img/teapot.webp", "img/teddy_bear.webp", "img/television.webp", "img/tennis.webp", "img/toolbox.webp", "img/toothbrush.webp", "img/video_game.webp", "img/watch.webp", "img/wheel.webp"];
+addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => skipWaiting())));
+addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('aio-') && k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())));
+addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url), own = u.origin === location.origin, font = /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
+  if (r.method !== 'GET' || !(own || font)) return;
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE), hit = () => c.match(r, { ignoreSearch: own }).then(x => x || (r.mode === 'navigate' ? c.match('./') : undefined));
+    // الصور والخطوط ما بتتغيرش، فمن المحفوظ على طول
+    if (font || /\/(img|icons|logo)\//.test(u.pathname)) { const x = await hit(); if (x) return x; }
+    try { const x = await fetch(r.mode === 'navigate' || font ? r : new Request(r, { cache: 'no-cache' })); if (x.ok || x.type === 'opaque') c.put(r, x.clone()); return x; }
+    catch (err) { const x = await hit(); if (x) return x; throw err; }
+  })());
+});

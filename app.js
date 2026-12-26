@@ -13,7 +13,7 @@ const fixed = [];                           // النصوص الثابتة في 
   for (const a of ['placeholder', 'aria-label']) document.querySelectorAll(`[${a}]`).forEach(e => fixed.push([x => e.setAttribute(a, x), e.getAttribute(a)]));
 }
 const isDark = () => { const d = document.documentElement.dataset.theme; return d ? d === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
-function themeLabel() { $('themeBtn').setAttribute('aria-label', t(isDark() ? 'خلفية فاتحة' : 'خلفية غامقة')); $('themeBtn').title = $('themeBtn').getAttribute('aria-label'); $('themeBtn').dataset.dark = isDark(); }
+function themeLabel() { $('themeBtn').setAttribute('aria-label', t(isDark() ? 'خلفية فاتحة' : 'خلفية غامقة')); $('themeBtn').title = $('themeBtn').getAttribute('aria-label'); $('themeBtn').dataset.dark = isDark(); document.querySelector('meta[name=theme-color]')?.setAttribute('content', isDark() ? '#4b1f73' : '#ffcb1f'); }
 function fillSelects() {
   for (const [id, html] of [['oGov', govOpts()], ['sCity', govOpts()], ['sCat', CATS.map(c => `<option value="${c.id}">${t(c.name)}</option>`).join('')]]) { const v = $(id).value; $(id).innerHTML = html; if (v) $(id).value = v; }
 }
@@ -73,18 +73,23 @@ const newSales = () => D.orders.filter(o => o.seller === ME?.id && o.status === 
 const src = p => p.photo && api ? esc(api.photoUrl(p.photo)) : 'img/' + (/^[a-z_]+$/.test(p.img) ? p.img : 'package') + '.webp';
 const pic = p => `<div class="pic tint" style="--t:${catOf(p.cat).tint}"><img src="${src(p)}" alt="" ${p.photo ? 'class="photo"' : ''} loading="lazy"></div>`;
 const heart = '<svg viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7.3 4.2 4.2 0 0 1 20 9.2C20 15 12 20 12 20z"/></svg>';
+const starsHtml = n => `<span class="rated" role="img" aria-label="${t('{0} من 5 نجوم', n)}"><span aria-hidden="true">${'★'.repeat(Math.round(n))}<i>${'★'.repeat(5 - Math.round(n))}</i></span></span>`;
+const about = f => { const rs = (D.reviews || []).filter(f); return { rs, n: rs.length, avg: Math.round(rs.reduce((s, r) => s + r.stars, 0) / rs.length * 10) / 10 }; };
+const ofItem = p => about(r => r.listing === p.id), ofSeller = p => about(r => !r.listing && r.seller === sellerKey(p.sellerId, p.seller));
+const avgHtml = a => a.n ? `<span class="avg">${starsHtml(a.avg)} ${a.avg} (${a.n})</span>` : '';
+const reviewList = a => a.rs.map(r => `<li><p>${starsHtml(r.stars)} <b>${esc(r.name)}</b> <span class="meta">${day(r.at)}</span></p>${r.text ? `<p>${esc(r.text)}</p>` : ''}${ME?.admin ? `<button class="link danger" data-unrate="${esc(r.id)}">${t('احذف التقييم')}</button>` : ''}</li>`).join('');
 const priceHtml = p => `<div class="price"><span>${money(p.price)}</span>${off(p) ? `<s>${Number(p.old).toLocaleString('en-US')}</s>` : ''}</div>`;
 const favBtn = p => `<button class="fav" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="${t('المفضلة')}: ${esc(nm(p))}">${heart}</button>`;
-const card = p => `<article class="card"><a href="#p-${p.id}">${pic(p)}<h3>${esc(nm(p))}</h3>${priceHtml(p)}<div class="meta">${p.cond === 'used' ? t('مستعمل') + t('، ') : ''}${esc(t(p.city))}</div></a>${off(p) ? `<span class="off">${t('خصم {0}%', off(p))}</span>` : ''}${favBtn(p)}<button class="add" data-add="${p.id}" aria-label="${t('أضف للسلة')}: ${esc(nm(p))}" ${p.stock > 0 && !isMine(p) ? '' : 'disabled'}>${isMine(p) ? t('منتجك') : p.stock > 0 ? t('أضف للسلة') : t('خلصت الكمية')}</button></article>`;
+const card = p => `<article class="card"><a href="#p-${p.id}">${pic(p)}<h3>${esc(nm(p))}</h3>${priceHtml(p)}<div class="meta">${p.cond === 'used' ? t('مستعمل') + t('، ') : ''}${esc(t(p.city))}</div>${avgHtml(ofItem(p))}</a>${off(p) ? `<span class="off">${t('خصم {0}%', off(p))}</span>` : ''}${favBtn(p)}<button class="add" data-add="${p.id}" aria-label="${t('أضف للسلة')}: ${esc(nm(p))}" ${p.stock > 0 && !isMine(p) ? '' : 'disabled'}>${isMine(p) ? t('منتجك') : p.stock > 0 ? t('أضف للسلة') : t('خلصت الكمية')}</button></article>`;
 const empty = (img, text, href, label) => `<div class="empty"><img src="img/${img}.webp" alt=""><p>${text}</p>${href ? `<a class="cta" href="${href}">${label}</a>` : ''}</div>`;
 const qtyHtml = (id, q, max) => `<span class="qty"><button data-q="${id}" data-d="1" aria-label="${t('زوّد')}" ${q >= max ? 'disabled' : ''}>+</button><b>${q}</b><button data-q="${id}" data-d="-1" aria-label="${t('قلّل')}" ${q <= 1 ? 'disabled' : ''}>−</button></span>`;
 const totals = gov => { const s = subtotal(); return `<div><span>${t('المنتجات')}</span><b>${money(s)}</b></div>` + (gov ? `<div><span>${t('الشحن إلى {0}', esc(t(gov)))}${parcels() > 1 ? ` (${t('{0} بايعين', parcels())})` : ''}</span><b>${money(shipping(gov))}</b></div><div class="tot"><span>${t('الإجمالي')}</span><span>${money(s + shipping(gov))}</span></div>` : `<div class="soft"><span>${t('الشحن بيتحسب حسب المحافظة')}</span></div>`); };
 
 let toastTimer;
-function toast(text, label, fn) {
+function toast(text, label, fn, ms = 5000) {
   const t = $('toast'); t.textContent = text;
   if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { t.classList.remove('on'); fn(); }; t.append(b); }
-  t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 5000);
+  t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms);
 }
 
 /* ---------- الصفحات ---------- */
@@ -105,11 +110,19 @@ const views = {
   product(id) {
     const p = find(id);
     if (!p) return `<section class="wrap">${state === 'loading' ? `<p role="status">${t('بنحمّل المنتج…')}</p>` : empty('package', t('المنتج ده مش موجود أو اتشال.'), '#all', t('كل المنتجات'))}</section>`;
-    const c = catOf(p.cat), rel = all().filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 5), own = isMine(p);
-    return `<section class="wrap"><div class="product">${pic(p)}<div class="info"><a href="#cat-${c.id}">${t(c.name)}</a><h1>${esc(nm(p))}</h1>${priceHtml(p)}<p>${esc(ds(p))}</p>
-      <dl class="facts"><dt>${t('الحالة')}</dt><dd>${p.cond === 'used' ? t('مستعمل') : t('جديد')}</dd><dt>${t('المتاح')}</dt><dd>${p.stock > 0 ? p.stock : t('خلصت الكمية')}</dd><dt>${t('المكان')}</dt><dd>${esc(t(p.city))}</dd><dt>${t('البايع')}</dt><dd>${esc(t(p.seller))}</dd></dl>
+    const c = catOf(p.cat), rel = all().filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 5), own = isMine(p), rItem = ofItem(p), rSeller = ofSeller(p);
+    return `<section class="wrap"><div class="product">${gallery(p)}<div class="info"><a href="#cat-${c.id}">${t(c.name)}</a><h1>${esc(nm(p))}</h1>${avgHtml(rItem)}${priceHtml(p)}<p>${esc(ds(p))}</p>
+      <dl class="facts"><dt>${t('الحالة')}</dt><dd>${p.cond === 'used' ? t('مستعمل') : t('جديد')}</dd><dt>${t('المتاح')}</dt><dd>${p.stock > 0 ? p.stock : t('خلصت الكمية')}</dd><dt>${t('المكان')}</dt><dd>${esc(t(p.city))}</dd><dt>${t('البايع')}</dt><dd>${esc(t(p.seller))} ${avgHtml(rSeller)}</dd></dl>
       ${own && !isPaid(p) ? `<p class="note">${t('المنتج مش ظاهر للناس لسه.')} ${feeState(p)}${t('.')}</p>${needsFee(p) ? `<a class="cta" href="#pay-${p.id}">${t('ادفع الرسوم')}</a>` : ''}` : ''}${p.blocked ? `<p class="note">${t('المنتج ده موقوف من إدارة التطبيق.')}</p>` : ''}<div class="acts">${own ? `<a class="cta" href="#edit-${p.id}">${t('عدّل المنتج')}</a>` : `<button class="cta" data-add="${p.id}" ${p.stock > 0 ? '' : 'disabled'}>${t('أضف للسلة')}</button><button class="ghost" data-chat="${p.id}">${t('كلّم البايع')}</button>`}<button class="ghost" data-fav="${p.id}" data-text aria-pressed="${favs.includes(p.id)}">${favs.includes(p.id) ? t('شيل من المفضلة') : t('ضيف للمفضلة')}</button></div>${own ? '' : `<form class="report" data-report="${p.id}"><details><summary>${t('بلّغ عن المنتج')}</summary><label>${t('إيه المشكلة؟')}<input name="reason" maxlength="300"></label><button class="ghost">${t('ابعت البلاغ')}</button></details></form>`}${ME?.admin ? `<button class="link danger" data-block="${p.id}" data-on="${p.blocked ? '' : 1}">${p.blocked ? t('رجّع المنتج') : t('احظر المنتج')}</button>` : ''}</div></div>
+      ${rItem.n ? `<div class="block"><h2>${t('تقييمات المنتج')}</h2><ul class="reviews">${reviewList(rItem)}</ul></div>` : ''}${rSeller.n ? `<div class="block"><h2>${t('تقييمات البايع')}</h2><ul class="reviews">${reviewList(rSeller)}</ul></div>` : ''}
       ${rel.length ? `<div class="block"><h2>${t('من نفس القسم')}</h2><div class="grid">${rel.map(card).join('')}</div></div>` : ''}</section>`;
+  },
+  rate(id) {
+    const o = D.orders.find(o => o.id === id), old = l => (D.reviews || []).find(r => r.order === id && (r.listing || '') === l);
+    const part = (key, title, img, was) => `<fieldset class="rate-part" data-key="${esc(key)}"><legend>${title}</legend>${img}<div class="stars">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="s-${esc(key)}" value="${n}" ${was?.stars === n ? 'checked' : ''}><span aria-hidden="true">★</span><span class="vh">${t('{0} من 5 نجوم', n)}</span></label>`).join('')}</div><label>${t('تعليقك (اختياري)')}<textarea rows="2" maxlength="400">${esc(was?.text || '')}</textarea></label></fieldset>`;
+    return `<section class="wrap"><h1>${t('قيّم طلبك')}</h1><form id="rateForm" class="form narrow" data-order="${esc(id)}" novalidate>
+      ${o.items.map(i => part(i.id, esc(nm(i)), pic(i), old(i.id))).join('')}${part('', `${t('البايع')}: ${esc(t(o.sellerName))}`, '', old(''))}
+      <p class="err" id="rErr" role="alert"></p><button class="cta" id="rBtn">${t('ابعت التقييم')}</button></form></section>`;
   },
   cart() {
     const ls = lines();
@@ -120,7 +133,7 @@ const views = {
   account() {
     const fv = favs.map(find).filter(p => p && !p.paused && !p.blocked && isPaid(p)), bought = D.orders.filter(o => o.buyer === ME.id), sold = D.orders.filter(o => o.seller === ME.id), my = mine();
     const block = (title, body) => `<div class="block"><h2>${title}</h2>${body}</div>`, none = s => `<p class="soft">${s}</p>`;
-    return `<section class="wrap"><div class="head"><h1>${api.kind === 'live' ? esc(ME.name) : t('حسابي')}</h1><div class="acts">${ME.admin ? `<a class="cta" href="#admin">${t('لوحة التحكم')}</a>` : ''}<a class="ghost" href="#messages">${t('الرسائل')}${unread() ? ` (${unread()})` : ''}</a>${api.kind === 'live' ? `<button class="ghost" data-out>${t('خروج')}</button>` : ''}</div></div>
+    return `<section class="wrap"><div class="head"><h1>${api.kind === 'live' ? esc(ME.name) : t('حسابي')}</h1><div class="acts">${ME.admin ? `<a class="cta" href="#admin">${t('لوحة التحكم')}</a>` : ''}<a class="ghost" href="#messages">${t('الرسائل')}${unread() ? ` (${unread()})` : ''}</a>${canInstall() ? `<button class="ghost" data-install>${t('ثبّت التطبيق')}</button>` : ''}${api.kind === 'live' ? `<button class="ghost" data-out>${t('خروج')}</button>` : ''}</div></div>
       ${api.saved === 'browser' ? `<p class="note" style="margin-top:14px">${t('بياناتك محفوظة على المتصفح ده بس، ومش هتظهر على جهاز تاني.')}</p>` : ''}
       ${sold.length ? block(t('طلبات جاية لك'), sold.map(o => orderCard(o, true)).join('')) : ''}
       ${block(t('منتجاتي المعروضة'), (my.length ? my.map(p => `<div class="line"><a href="#p-${p.id}" aria-hidden="true" tabindex="-1">${pic(p)}</a><div><h3><a href="#p-${p.id}">${esc(nm(p))}</a></h3><div class="meta">${money(p.price)}${t('، ')}${p.blocked ? t('محظور') : p.paused ? t('موقوف') : !isPaid(p) ? feeState(p) : t('معروض للبيع')}</div></div><div class="end">${needsFee(p) ? `<a class="link" href="#pay-${p.id}"><b>${t('ادفع الرسوم')}</b></a>` : ''}<a class="link" href="#edit-${p.id}">${t('تعديل')}</a><button class="link" data-pause="${p.id}">${p.paused ? t('رجّعه للعرض') : t('وقّف العرض')}</button><button class="link danger" data-rm="${p.id}">${t('حذف')}</button></div></div>`).join('') : none(t('لسه ما عرضتش منتجات.'))) + `<p style="margin-top:16px"><a class="cta" href="#sell">${t('اعرض منتج جديد')}</a></p>`)}
@@ -137,12 +150,13 @@ const views = {
 };
 const needsFee = p => !isPaid(p) && !p.blocked && payOf(p.id)?.status !== 'pending';
 const feeState = p => ({ pending: t('التحويل بيتراجع'), rejected: t('التحويل اترفض، راجع رقم العملية') })[payOf(p.id)?.status] || (p.paidPrice ? t('مستني فرق الرسوم') : t('مستني دفع الرسوم'));
+const isRated = o => (D.reviews || []).some(r => r.order === o.id);
 const STATUS = { placed: 'مستني تأكيد البايع', confirmed: 'البايع أكّد الطلب', shipped: 'في الطريق', delivered: 'اتسلّم', cancelled: 'ملغي' };
 const STEP = { placed: 'أكّد الطلب', confirmed: 'اتشحن', shipped: 'اتسلّم' };
 const day = at => new Date(Number(at)).toLocaleDateString(lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
 const other = c => c.buyer === ME.id ? c.sellerName : c.buyerName;
 const convName = c => { const p = find(c.listing); return p ? nm(p) : c.listingName; };
-const orderCard = (o, asSeller) => `<article class="order"><header><span>${t('طلب {0}', esc(String(o.id).slice(-6).toUpperCase()))}</span><span class="${o.status === 'cancelled' ? 'danger' : ''}">${t(STATUS[o.status] || STATUS.placed)}</span></header><div class="mini">${o.items.map(i => `<img src="${src(i)}" alt="">`).join('')}</div><p>${o.items.map(i => `${esc(nm(i))} × ${Number(i.qty) || 1}`).join(t('، '))}</p><p class="soft">${day(o.at)}${t('، ')}${asSeller ? '' : `${t('البايع')}: ${esc(t(o.sellerName))}${t('، ')}`}${esc(t(o.gov))}</p>${asSeller ? `<p>${esc(o.name)}${t('، ')}<bdi dir="ltr">${esc(o.phone)}</bdi><br>${esc(o.address)}${o.note ? `<br>${esc(o.note)}` : ''}</p>` : ''}<div class="price">${money(o.total)}</div><div class="acts start">${asSeller && STEP[o.status] ? `<button class="cta" data-step="${esc(o.id)}">${t(STEP[o.status])}</button>` : ''}${!asSeller && o.status === 'shipped' ? `<button class="cta" data-got="${esc(o.id)}">${t('استلمت الطلب')}</button>` : ''}${o.status === 'placed' || (asSeller && o.status === 'confirmed') ? `<button class="link danger" data-cancel="${esc(o.id)}">${t('إلغاء الطلب')}</button>` : ''}</div></article>`;
+const orderCard = (o, asSeller) => `<article class="order"><header><span>${t('طلب {0}', esc(String(o.id).slice(-6).toUpperCase()))}</span><span class="${o.status === 'cancelled' ? 'danger' : ''}">${t(STATUS[o.status] || STATUS.placed)}</span></header><div class="mini">${o.items.map(i => `<img src="${src(i)}" alt="">`).join('')}</div><p>${o.items.map(i => `${esc(nm(i))} × ${Number(i.qty) || 1}`).join(t('، '))}</p><p class="soft">${day(o.at)}${t('، ')}${asSeller ? '' : `${t('البايع')}: ${esc(t(o.sellerName))}${t('، ')}`}${esc(t(o.gov))}</p>${asSeller ? `<p>${esc(o.name)}${t('، ')}<bdi dir="ltr">${esc(o.phone)}</bdi><br>${esc(o.address)}${o.note ? `<br>${esc(o.note)}` : ''}</p>` : ''}<div class="price">${money(o.total)}</div><div class="acts start">${asSeller && STEP[o.status] ? `<button class="cta" data-step="${esc(o.id)}">${t(STEP[o.status])}</button>` : ''}${!asSeller && o.status === 'shipped' ? `<button class="cta" data-got="${esc(o.id)}">${t('استلمت الطلب')}</button>` : ''}${!asSeller && o.status === 'delivered' && api.rate ? `<a class="${isRated(o) ? 'link' : 'cta'}" href="#rate-${esc(o.id)}">${t(isRated(o) ? 'عدّل تقييمك' : 'قيّم الطلب')}</a>` : ''}${o.status === 'placed' || (asSeller && o.status === 'confirmed') ? `<button class="link danger" data-cancel="${esc(o.id)}">${t('إلغاء الطلب')}</button>` : ''}</div></article>`;
 
 /* ---------- المحادثة ---------- */
 let chatId = '', shown = '';
@@ -205,8 +219,8 @@ function renderList(route) {
 }
 
 /* ---------- نموذج البيع ---------- */
-let pick = 'package', photo = '', editing = '', photoBusy = false;
-const draft = () => ({ name: $('sName').value.trim(), cat: $('sCat').value, price: num($('sPrice').value), old: num($('sOld').value), cond: $('sCond').value, stock: num($('sStock').value), city: $('sCity').value, seller: $('sSeller').value.trim(), desc: $('sDesc').value.trim(), img: pick, photo });
+let pick = 'package', photos = [], editing = '', photoBusy = false;
+const draft = () => ({ name: $('sName').value.trim(), cat: $('sCat').value, price: num($('sPrice').value), old: num($('sOld').value), cond: $('sCond').value, stock: num($('sStock').value), city: $('sCity').value, seller: $('sSeller').value.trim(), desc: $('sDesc').value.trim(), img: pick, photos, photo: photos[0] || '' });
 function preview() {
   const d = draft();
   $('sPrev').innerHTML = `<article class="card">${pic(d)}<h3>${esc(d.name || t('اسم المنتج'))}</h3>${priceHtml(d)}<div class="meta">${d.cond === 'used' ? t('مستعمل') + t('، ') : ''}${esc(t(d.city))}</div>${off(d) ? `<span class="off">${t('خصم {0}%', off(d))}</span>` : ''}</article>`;
@@ -216,11 +230,14 @@ function preview() {
   $('sBtn').textContent = due ? t('احفظ وكمّل للدفع') : t(editing ? 'احفظ التعديل' : 'انشر المنتج');
 }
 function renderPics() {
-  $('photoNow').hidden = $('photoDel').hidden = !photo; if (photo && api) $('photoNow').src = api.photoUrl(photo);
+  const max = api?.maxPhotos || 1;
+  $('photoList').innerHTML = api ? photos.map((id, i) => `<span class="thumb"><button type="button" data-main="${i}" aria-pressed="${!i}" aria-label="${t('خلي الصورة {0} هي الأساسية', i + 1)}"><img src="${esc(api.photoUrl(id))}" alt=""></button>${i || max < 2 ? '' : `<b>${t('الأساسية')}</b>`}<button type="button" class="drop" data-drop="${i}" aria-label="${t('شيل الصورة {0}', i + 1)}">×</button></span>`).join('') : '';
+  $('photoAdd').hidden = photos.length >= max;
+  $('photoHint').textContent = max > 1 ? photos.length > 1 ? t('دوس على أي صورة عشان تبقى الأساسية.') : t('لحد {0} صور.', max) : '';
   $('photoNote').hidden = api?.saved !== 'browser';
   const imgs = ['package', ...PRODUCTS.filter(p => p.cat === $('sCat').value).map(p => p.img)];
   if (!imgs.includes(pick)) pick = imgs[1] || 'package';
-  $('pics').innerHTML = imgs.map(i => `<button type="button" data-pick="${i}" aria-pressed="${i === pick && !photo}" aria-label="${i === 'package' ? t('كرتونة') : esc(nm(PRODUCTS.find(p => p.img === i)))}"><img src="img/${i}.webp" alt=""></button>`).join('');
+  $('pics').innerHTML = imgs.map(i => `<button type="button" data-pick="${i}" aria-pressed="${i === pick && !photos.length}" aria-label="${i === 'package' ? t('كرتونة') : esc(nm(PRODUCTS.find(p => p.img === i)))}"><img src="img/${i}.webp" alt=""></button>`).join('');
   preview();
 }
 function sellLabels() {
@@ -233,10 +250,10 @@ function openSell(id) {
   const p = id && mine().find(x => x.id === id);
   if (id && !p) return;
   editing = id;
-  $('sellForm').reset(); pick = 'package'; photo = '';
+  $('sellForm').reset(); pick = 'package'; photos = [];
   if (p) {
     for (const [f, k] of [['sName', 'name'], ['sCat', 'cat'], ['sPrice', 'price'], ['sCond', 'cond'], ['sStock', 'stock'], ['sCity', 'city'], ['sSeller', 'seller'], ['sDesc', 'desc']]) $(f).value = p[k];
-    $('sOld').value = p.old || ''; pick = p.img; photo = p.photo || '';
+    $('sOld').value = p.old || ''; pick = p.img; photos = photosOf(p);
   }
   $('sErr').textContent = '';
   sellLabels();
@@ -262,7 +279,7 @@ async function busy(btn, errId, fn) {
 const route = () => location.hash.slice(1) || 'home';
 const isList = r => ['all', 'deals', 'used', 'search'].includes(r) || (r.startsWith('cat-') && CATS.some(c => c.id === r.slice(4)));
 function render() {
-  const r = route(), list = isList(r), gated = /^(sell|account|messages|checkout|admin|(edit|chat|done|pay)-.+)$/.test(r) && !(r === 'checkout' && !lines().length);
+  const r = route(), list = isList(r), gated = /^(sell|account|messages|checkout|admin|(edit|chat|done|pay|rate)-.+)$/.test(r) && !(r === 'checkout' && !lines().length);
   let show = 'view', html = '';
   if (list) { show = 'listView'; renderList(r); }
   else if (gated && !ME) { if (state === 'ready') show = 'loginView'; else html = `<section class="wrap"><p role="status">${state === 'loading' ? t('بنحمّل بياناتك…') : t('مش قادرين نوصل للبيانات. اتأكد من الاتصال وافتح الصفحة تاني.')}</p></section>`; }
@@ -271,30 +288,70 @@ function render() {
   else if (r.startsWith('chat-') && renderChat(r.slice(5))) show = 'chatView';
   else if (r.startsWith('pay-') && renderPay(r.slice(4))) show = 'payView';
   else if (r === 'admin' && renderAdmin()) show = 'adminView';
-  else html = r.startsWith('p-') ? views.product(r.slice(2)) : r.startsWith('done-') ? views.done() : r === 'cart' || r === 'checkout' ? views.cart() : /^(messages|chat-)/.test(r) ? views.messages() : /^(account|edit-|pay-|admin)/.test(r) ? views.account() : views.home();
+  else if (r.startsWith('rate-') && api.rate && D.orders.some(o => o.id === r.slice(5) && o.buyer === ME.id && o.status === 'delivered')) html = views.rate(r.slice(5));
+  else html = r.startsWith('p-') ? views.product(r.slice(2)) : r.startsWith('done-') ? views.done() : r === 'cart' || r === 'checkout' ? views.cart() : /^(messages|chat-)/.test(r) ? views.messages() : /^(account|edit-|pay-|admin|rate-)/.test(r) ? views.account() : views.home();
   for (const id of ['view', 'listView', 'loginView', 'sellView', 'checkoutView', 'chatView', 'payView', 'adminView']) $(id).hidden = id !== show;
   if (show === 'view') {
     // بلاغ بيتكتب دلوقتي: ما نمسحوش لو وصل تحديث
-    const w = document.querySelector('.report input'); if (!(w && w === document.activeElement && w.value && $('view').dataset.r === r)) $('view').innerHTML = html;
-    $('view').dataset.r = r;
+    const w = document.querySelector('.report input'), key = [r, ME?.id, lang].join('|');
+    if (!((w && w === document.activeElement && w.value || document.querySelector('#rateForm[data-dirty]')) && $('view').dataset.r === key)) $('view').innerHTML = html;
+    $('view').dataset.r = key;
   }
   if (show !== 'chatView') chatId = ''; if (show !== 'adminView') filled = false; if (show !== 'payView') payFor = '';
   const badge = (id, n) => { $(id).textContent = n; $(id).hidden = !n; };
   badge('count', lines().reduce((s, l) => s + l.qty, 0)); badge('msgCount', unread()); badge('accCount', ME ? newSales() : 0);
-  const cur = list || r.startsWith('p-') ? 'all' : /^(sell|edit-)/.test(r) ? 'sell' : /^(cart|checkout)$/.test(r) ? 'cart' : /^(account|done-|pay-|admin)/.test(r) ? 'account' : /^(messages|chat-)/.test(r) ? 'messages' : 'home';
+  const cur = list || r.startsWith('p-') ? 'all' : /^(sell|edit-)/.test(r) ? 'sell' : /^(cart|checkout)$/.test(r) ? 'cart' : /^(account|done-|pay-|admin|rate-)/.test(r) ? 'account' : /^(messages|chat-)/.test(r) ? 'messages' : 'home';
   document.querySelectorAll('#nav a, #msgLink').forEach(a => a.dataset.n === cur ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  $('backBar').hidden = r === 'home'; $('main').classList.toggle('sub', r !== 'home');
+  $('installBox').hidden = !canInstall();
   $('persona').hidden = api?.kind !== 'demo';
   if (api?.kind === 'demo') $('persona').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.as === ME.id));
 }
 // إعادة رسم بعد تغيير البيانات من غير ما نضيّع مكان المؤشر
 function refresh() {
-  const a = document.activeElement, key = a && ['data-q', 'data-fav', 'data-add', 'data-pause', 'data-as'].find(k => a.hasAttribute?.(k));
+  const a = document.activeElement, key = a && ['data-q', 'data-fav', 'data-add', 'data-pause', 'data-as', 'data-shot'].find(k => a.hasAttribute?.(k));
   const sel = key && `[${key}="${CSS.escape(a.getAttribute(key))}"]` + (a.dataset.d ? `[data-d="${a.dataset.d}"]` : '');
   render();
   if (sel && !a.isConnected) document.querySelector('main ' + sel)?.focus({ preventScroll: true });
 }
 const go = h => { if (route() === h) render(); else location.hash = h; };
-addEventListener('hashchange', () => { $('toast').classList.remove('on'); render(); scrollTo(0, 0); $('main').focus({ preventScroll: true }); });
+// كل صفحة جوه التطبيق ليها رقم في سجل المتصفح، عشان زرار الرجوع ما يخرّجش من الموقع ويرجّع لنفس المكان في الصفحة
+history.scrollRestoration = 'manual';
+let step = history.state?.step ?? 0;
+const scrolls = {}, mark = () => history.replaceState({ step }, '');
+if (history.state?.step == null) mark();
+addEventListener('hashchange', () => {
+  scrolls[step] = scrollY;
+  const known = history.state?.step; if (known == null) { step++; mark(); delete scrolls[step]; } else step = known;
+  $('toast').classList.remove('on'); render(); scrollTo(0, known == null ? 0 : scrolls[step] || 0); $('main').focus({ preventScroll: true });
+});
+$('backBtn').addEventListener('click', () => { if (step > 0) history.back(); else go('home'); });
+
+/* ---------- صور المنتج في صفحته ---------- */
+let shot = {}, touchX = null;
+function gallery(p) {
+  const ph = photosOf(p); if (ph.length < 2 || !api) return pic(p);
+  const i = shot.id === p.id ? Math.min(shot.i, ph.length - 1) : 0;
+  return `<div class="gallery" data-n="${ph.length}" data-i="${i}">${pic({ ...p, photo: ph[i] })}<div class="scroll shots">${ph.map((id, j) => `<button data-shot="${j}" aria-pressed="${i === j}" aria-label="${t('الصورة {0} من {1}', j + 1, ph.length)}"><img src="${esc(api.photoUrl(id))}" alt=""></button>`).join('')}</div></div>`;
+}
+document.addEventListener('touchstart', e => { touchX = e.target.closest('.gallery .pic') && e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+document.addEventListener('touchend', e => {
+  const g = e.target.closest?.('.gallery'); if (touchX === null || !g) return;
+  const dx = e.changedTouches[0].clientX - touchX, next = Number(g.dataset.i) + (dx < 0 === (document.documentElement.dir === 'ltr') ? 1 : -1); touchX = null;
+  if (Math.abs(dx) > 40 && next >= 0 && next < g.dataset.n) { shot = { id: route().slice(2), i: next }; refresh(); }
+});
+
+/* ---------- التثبيت على الجهاز (الموقع العام بس، النسخة اللي فيها manifest) ---------- */
+let prompt = null;
+function canInstall() { return !!document.querySelector('link[rel=manifest]') && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone; }
+async function install() {
+  if (prompt) { const p = prompt; prompt = null; p.prompt(); await p.userChoice; return; }
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  toast(t(ios ? 'دوس على زرار المشاركة في المتصفح، وبعدين "إضافة إلى الشاشة الرئيسية".' : 'افتح قائمة المتصفح (⋮) واختار "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية".'), t('تمام'), () => { }, 15000);
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; });
+addEventListener('appinstalled', () => { prompt = null; render(); });
+if (document.querySelector('link[rel=manifest]') && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 
 /* ---------- الأحداث ---------- */
 let after = '';                             // الصفحة اللي نرجع لها بعد تسجيل الدخول
@@ -312,10 +369,14 @@ document.addEventListener('click', async e => {
     const before = cart, { [d.del]: _, ...rest } = cart; setCart(rest); toast(t('اتشال من السلة'), t('رجّعه'), () => setCart(before));
   } else if (d.fav) {
     favs = favs.includes(d.fav) ? favs.filter(x => x !== d.fav) : [d.fav, ...favs]; local.set('favs', favs); refresh();
-  } else if (d.pick) { pick = d.pick; photo = ''; $('sPhoto').value = ''; renderPics(); }
+  } else if (d.pick) { pick = d.pick; photos = []; renderPics(); }
+  else if (d.main) { const i = Number(d.main); photos = [photos[i], ...photos.filter((_, j) => j !== i)]; renderPics(); document.querySelector('#photoList button')?.focus(); }
+  else if (d.drop) { photos = photos.filter((_, j) => j !== Number(d.drop)); renderPics(); (document.querySelector('#photoList .drop') || $('sPhoto')).focus(); }
+  else if (d.shot) { shot = { id: route().slice(2), i: Number(d.shot) }; refresh(); }
+  else if ('install' in d) install();
   else if (d.as) { filled = false; editing = '?'; api.actAs(d.as); }
   else if ('out' in d) { await api.signOut(); go('home'); }
-  else if (d.chat || d.pause || d.rm || d.cancel || d.step || d.got || d.pay || d.block) {
+  else if (d.chat || d.pause || d.rm || d.cancel || d.step || d.got || d.pay || d.block || d.unrate) {
     b.disabled = true;
     try {
       await ready;
@@ -326,9 +387,10 @@ document.addEventListener('click', async e => {
         else if (b.dataset.sure) { await api.removeListing(d.rm); toast(t('المنتج اتحذف')); }
         else { b.disabled = false; b.dataset.sure = 1; b.textContent = t('متأكد؟ احذف نهائي'); return; }
       }
+      if (d.unrate) { await api.removeReview(d.unrate); toast(t('التقييم اتحذف')); }
       if (d.cancel) { await api.setStatus(d.cancel, 'cancelled'); toast(t('الطلب اتلغى')); }
       if (d.step) await api.setStatus(d.step, NEXT[D.orders.find(o => o.id === d.step).status]);
-      if (d.got) { await api.setStatus(d.got, 'delivered'); toast(t('شكرًا، الطلب اتسلّم.')); }
+      if (d.got) { await api.setStatus(d.got, 'delivered'); api.rate ? toast(t('شكرًا، الطلب اتسلّم.'), t('قيّم الطلب'), () => go('rate-' + d.got)) : toast(t('شكرًا، الطلب اتسلّم.')); }
       if (d.pay) { await api.decidePay(d.pay, !!d.ok); toast(d.ok ? t('الرسوم اتأكدت والمنتج ظهر') : t('التحويل اترفض')); }
       if (d.block) { await api.block(d.block, !!d.on); toast(d.on ? t('المنتج اتحظر') : t('اتحفظ')); }
     } catch (e) { toast(errText(e)); }
@@ -343,19 +405,21 @@ $('oGov').addEventListener('change', render);
 $('sellForm').addEventListener('input', e => { if (e.target.id === 'sCat') { renderPics(); } else preview(); });
 
 $('sPhoto').addEventListener('change', async e => {
-  const f = e.target.files[0], item = editing; if (!f || !api?.canUpload) return;
-  photoBusy = true; $('sErr').textContent = t('بنرفع الصورة…');
-  try {
+  const files = [...e.target.files], item = editing, room = api?.maxPhotos - photos.length; if (!files.length || !api?.canUpload) return;
+  photoBusy = true; $('sErr').textContent = t('بنرفع الصور…');
+  let bad = 0;
+  for (const f of files.slice(0, room)) try {
     const bmp = await createImageBitmap(f), k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .82));
-    const id = await api.upload(blob); $('sErr').textContent = '';
-    if (item === editing) { photo = id; renderPics(); }
-  } catch { $('sErr').textContent = t('الصورة ما اترفعتش. جرّب صورة تانية أو اختار شكل جاهز.'); }
+    const id = await api.upload(blob); bmp.close();
+    if (item !== editing) break;
+    photos = [...photos, id]; renderPics();
+  } catch { bad++; }
+  $('sErr').textContent = item !== editing ? '' : bad ? t('فيه صور ما اترفعتش ({0}). جرّب صور تانية أو اختار شكل جاهز.', bad) : files.length > room ? t('الحد {0} صور لكل منتج، فالباقي ما اتضافش.', api.maxPhotos) : '';
   photoBusy = false; e.target.value = '';
 });
-$('photoDel').addEventListener('click', () => { photo = ''; renderPics(); $('sPhoto').focus(); });
 $('sellForm').addEventListener('submit', e => {
   e.preventDefault(); if (photoBusy) return;
   const d = draft();
@@ -363,10 +427,17 @@ $('sellForm').addEventListener('submit', e => {
   busy($('sBtn'), 'sErr', async () => {
     const old = editing && mine().find(p => p.id === editing), id = await api.saveListing({ ...old, ...d });
     local.set('seller', d.seller);
-    $('sellForm').reset(); $('sSeller').value = d.seller; pick = 'package'; photo = ''; editing = ''; renderPics();
+    $('sellForm').reset(); $('sSeller').value = d.seller; pick = 'package'; photos = []; editing = ''; renderPics();
     sellLabels();
     const p = find(id); go((p && needsFee(p) ? 'pay-' : 'p-') + id); setTimeout(() => toast(old || !isPaid(p) ? t('اتحفظ') : t('المنتج اتنشر')), 100);
   });
+});
+document.addEventListener('input', e => { const f = e.target.closest('#rateForm'); if (f) f.dataset.dirty = 1; });
+document.addEventListener('submit', e => {
+  const f = e.target.closest('#rateForm'); if (!f) return; e.preventDefault();
+  const rows = [...f.querySelectorAll('.rate-part')].map(p => ({ listing: p.dataset.key, stars: Number(p.querySelector('input:checked')?.value) || 0, text: p.querySelector('textarea').value.trim() })).filter(r => r.stars || r.text);
+  if (!rows.length || rows.some(r => !r.stars)) { $('rErr').textContent = t(rows.length ? 'اختار عدد النجوم مع كل تعليق.' : 'اختار عدد النجوم للمنتج أو للبايع.'); return; }
+  busy($('rBtn'), 'rErr', async () => { delete f.dataset.dirty; await api.rate(f.dataset.order, rows); go('account'); setTimeout(() => toast(t('شكرًا، تقييمك اتسجل.')), 100); });
 });
 $('checkoutForm').addEventListener('submit', e => {
   e.preventDefault();

@@ -1,12 +1,14 @@
 /* طبقة البيانات: نفس الواجهة لنسختين
    demoBackend: تجربة بشخص واحد يبدّل بين مشتري وبايع وصاحب التطبيق
    liveBackend: حسابات حقيقية على Supabase */
-const blank = () => ({ listings: [], orders: [], convs: [], msgs: [], pays: [], reports: [], settings: { payTo: '', rate: 2, rates: {}, shipNear: SHIP_NEAR, shipFar: SHIP_FAR }, stats: null });
+const blank = () => ({ listings: [], orders: [], convs: [], msgs: [], pays: [], reports: [], reviews: [], settings: { payTo: '', rate: 2, rates: {}, shipNear: SHIP_NEAR, shipFar: SHIP_FAR }, stats: null });
 const rateOf = (st, cat) => Math.min(50, Math.max(0, Number(st.rates[cat] ?? st.rate) || 0));
 // رسوم النشر على الجزء من السعر اللي لسه ما اتدفعش عنه
 const feeDue = (st, p) => p.price <= (p.paidPrice || 0) || !rateOf(st, p.cat) ? 0 : Math.max(1, Math.round((p.price - (p.paidPrice || 0)) * rateOf(st, p.cat) / 100));
+const photosOf = p => p.photos?.length ? p.photos : p.photo ? [p.photo] : [];   // أول صورة هي الرئيسية
 const isPaid = p => p.price <= (p.paidPrice || 0);
 const NEXT = { placed: 'confirmed', confirmed: 'shipped', shipped: 'delivered' };
+const sellerKey = (id, name) => id === 'shop' ? 'shop|' + name : id;   // البايعين التجريبيين كلهم حساب واحد بأسماء مختلفة
 const makeId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 
@@ -68,7 +70,7 @@ async function demoBackend(onChange) {
     raw = s ? upgrade({ ...fresh(), ...s }) : { ...fresh(), orders: read('orders', []).map(oldOrder), listings: read('mine', []).map(oldListing) };
   }
   // المتصفح ممكن يمنع التخزين (تصفح خاص مثلًا)، ساعتها بيفضل اختيار الأشكال الجاهزة بس
-  if (!doc) assets = photos = await localPhotos(new Set([...raw.listings, ...Object.values(raw.over), ...raw.orders.flatMap(o => o.items)].map(p => p.photo).filter(Boolean))).catch(() => null);
+  if (!doc) assets = photos = await localPhotos(new Set([...raw.listings, ...Object.values(raw.over), ...raw.orders.flatMap(o => o.items)].flatMap(photosOf))).catch(() => null);
   const save = () => {
     const snap = structuredClone(raw);
     if (!doc) { write('market', snap); return Promise.resolve(); }
@@ -86,7 +88,7 @@ async function demoBackend(onChange) {
   // كل تعديل بيتحفظ الأول، ولو الحفظ فشل بيرجع زي ما كان
   const change = async f => { const before = structuredClone(raw); try { const r = f(); await save(); onChange(); return r; } catch (e) { raw = before; onChange(); throw e; } };
   const api = {
-    kind: 'demo', saved: doc ? 'account' : 'browser', canUpload: !!photos, personas: Object.values(PERSONAS),
+    kind: 'demo', saved: doc ? 'account' : 'browser', canUpload: !!photos, maxPhotos: 6, personas: Object.values(PERSONAS),
     get me() { return me; }, get data() { return view(); },
     actAs(id) { me = PERSONAS[id]; write('as', id); onChange(); },
     photoUrl: id => !doc ? photos?.url(id) || 'img/package.webp' : /^[\w-]+$/.test(id) ? '/_blob/' + id : 'img/package.webp',
@@ -116,6 +118,13 @@ async function demoBackend(onChange) {
       o.status = status;
       if (status === 'cancelled') for (const i of o.items) { const p = everything().find(p => p.id === i.id); if (p) patch(p.id, { stock: p.stock + i.qty }); }
     }),
+    // تقييم طلب اتسلّم: صف لكل منتج وصف للبايع (من غير listing). التقييم التاني لنفس الطلب بيحل محل الأول
+    rate: (id, rows) => change(() => {
+      const o = raw.orders.find(o => o.id === id);
+      if (o?.buyer !== me.id || o.status !== 'delivered') fail('not_allowed');
+      raw.reviews = [...rows.map(r => ({ id: makeId('v'), order: id, listing: r.listing, seller: sellerKey(o.seller, o.sellerName), name: o.name.trim().split(/\s+/)[0], stars: Math.min(5, Math.max(1, r.stars)), text: r.text.slice(0, 400), at: Date.now() })), ...raw.reviews.filter(r => r.order !== id)];
+    }),
+    removeReview: id => change(() => { if (!me.admin) fail('not_allowed'); raw.reviews = raw.reviews.filter(r => r.id !== id); }),
     openConv: async p => raw.convs.find(c => c.listing === p.id && c.buyer === me.id)?.id || change(() => { const id = makeId('c'); raw.convs.unshift({ id, listing: p.id, listingName: p.name, buyer: me.id, seller: p.sellerId, buyerName: me.name, sellerName: p.seller, at: Date.now() }); return id; }),
     send: (conv, text) => change(() => { raw.msgs.push({ id: makeId('m'), conv, from: me.id, text, at: Date.now(), read: false }); }),
     markRead: conv => change(() => { raw.msgs.forEach(m => { if (m.conv === conv && m.from !== me.id) m.read = true; }); }),
@@ -174,7 +183,7 @@ async function liveBackend(onChange, cfg) {
   await session((await sb.auth.getSession()).data.session);
   addEventListener('visibilitychange', () => { if (!document.hidden) load().catch(() => { }); });
   return {
-    kind: 'live', canUpload: true, get me() { return me; }, get data() { return data; },
+    kind: 'live', canUpload: true, maxPhotos: 1, get me() { return me; }, get data() { return data; },
     signUp: async (name, email, password) => { const { data: d, error } = await sb.auth.signUp({ email, password, options: { data: { name } } }); if (error) throw error; if (!d.session) return 'confirm'; await session(d.session); },
     signIn: async (email, password) => { const { data: d, error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; await session(d.session); },
     signOut: async () => { await sb.auth.signOut(); await session(null); },

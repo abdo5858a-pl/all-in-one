@@ -6,6 +6,9 @@
 <title>All in One</title>
 <meta name="description" content="All in One: سوق واحد فيه كل الأقسام.">
 <link rel="icon" type="image/svg+xml" href="logo/logo-light.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffcb1f">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -34,6 +37,7 @@
 
 <div id="persona" hidden><div><span>نسخة تجريبية، جرّب كـ:</span><button type="button" data-as="me">مشتري</button><button type="button" data-as="shop">بايع</button><button type="button" data-as="owner">صاحب التطبيق</button></div></div>
 <main id="main" tabindex="-1">
+  <div id="backBar" hidden><button type="button" id="backBtn"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>رجوع</span></button></div>
   <div id="view"></div>
 
   <section id="listView" class="wrap" hidden>
@@ -137,9 +141,10 @@
         <label>المحافظة<select id="sCity"></select></label>
         <label id="sSellerBox">اسم المتجر أو البايع<input id="sSeller" maxlength="40"></label>
         <label>الوصف<textarea id="sDesc" rows="4" maxlength="600" placeholder="المقاس، الخامة، فترة الاستعمال، وأي عيوب"></textarea></label>
-        <fieldset id="photoBox" hidden><legend>صورة المنتج</legend>
-          <div class="photo-row"><img id="photoNow" alt="" hidden><label class="photo-btn">اختار صورة من جهازك<input id="sPhoto" type="file" accept="image/*"></label><button type="button" class="link" id="photoDel" hidden>شيل الصورة</button></div>
-          <p class="note" id="photoNote" hidden>الصورة بتتحفظ في متصفحك بس، وما بتظهرش لحد تاني في النسخة التجريبية.</p>
+        <fieldset id="photoBox" hidden><legend>صور المنتج</legend>
+          <div class="photo-row"><div id="photoList"></div><label class="photo-btn" id="photoAdd">اختار صور من جهازك<input id="sPhoto" type="file" accept="image/*" multiple></label></div>
+          <p class="soft" id="photoHint"></p>
+          <p class="note" id="photoNote" hidden>الصور بتتحفظ في متصفحك بس، وما بتظهرش لحد تاني في النسخة التجريبية.</p>
         </fieldset>
         <fieldset><legend id="picLegend">اختار شكل المنتج</legend><div id="pics" class="scroll pics"></div></fieldset>
         <p class="err" id="sErr" role="alert"></p>
@@ -155,6 +160,7 @@
     <div class="logo"><svg class="mark" viewBox="0 0 190 100" role="img" aria-label="All in One"><use href="#mark"/></svg></div>
     <p id="trialNote">نسخة تجريبية: المنتجات والبايعين والأسعار أمثلة للعرض، والطلبات والرسائل بتتسجل عندك بس.</p>
     <p><a href="#all">كل المنتجات</a> <a href="#deals">العروض</a> <a href="#sell">بيع منتجك</a> <a href="#account">حسابي</a></p>
+    <p id="installBox" hidden><button type="button" class="cta" data-install>ثبّت التطبيق على جهازك</button></p>
     <p class="small">صور المنتجات من <a href="https://github.com/microsoft/fluentui-emoji">Fluent Emoji</a> برخصة MIT.</p>
   </div>
 </footer>
