@@ -70,8 +70,8 @@ const unread = conv => D.msgs.filter(m => !m.read && m.from !== ME?.id && (!conv
 const newSales = () => D.orders.filter(o => o.seller === ME?.id && o.status === 'placed').length;
 
 /* ---------- قطع الواجهة ---------- */
-const src = p => p.photo && api ? esc(api.photoUrl(p.photo)) : 'img/' + (/^[a-z_]+$/.test(p.img) ? p.img : 'package') + '.webp';
-const pic = p => `<div class="pic tint" style="--t:${catOf(p.cat).tint}"><img src="${src(p)}" alt="" ${p.photo ? 'class="photo"' : ''} loading="lazy"></div>`;
+const src = p => p.photo && api ? esc(api.photoUrl(p.photo)) : 'img/' + (PRODUCTS.some(x => x.img === p.img) ? p.img : 'package') + '.webp';
+const pic = (p, url = src(p)) => `<div class="pic"><img src="${url}" alt="" loading="lazy"></div>`;
 const heart = '<svg viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7.3 4.2 4.2 0 0 1 20 9.2C20 15 12 20 12 20z"/></svg>';
 const starsHtml = n => `<span class="rated" role="img" aria-label="${t('{0} من 5 نجوم', n)}"><span aria-hidden="true">${'★'.repeat(Math.round(n))}<i>${'★'.repeat(5 - Math.round(n))}</i></span></span>`;
 const about = f => { const rs = (D.reviews || []).filter(f); return { rs, n: rs.length, avg: Math.round(rs.reduce((s, r) => s + r.stars, 0) / rs.length * 10) / 10 }; };
@@ -81,7 +81,15 @@ const reviewList = a => a.rs.map(r => `<li><p>${starsHtml(r.stars)} <b>${esc(r.n
 const priceHtml = p => `<div class="price"><span>${money(p.price)}</span>${off(p) ? `<s>${Number(p.old).toLocaleString('en-US')}</s>` : ''}</div>`;
 const favBtn = p => `<button class="fav" data-fav="${p.id}" aria-pressed="${favs.includes(p.id)}" aria-label="${t('المفضلة')}: ${esc(nm(p))}">${heart}</button>`;
 const card = p => `<article class="card"><a href="#p-${p.id}">${pic(p)}<h3>${esc(nm(p))}</h3>${priceHtml(p)}<div class="meta">${p.cond === 'used' ? t('مستعمل') + t('، ') : ''}${esc(t(p.city))}</div>${avgHtml(ofItem(p))}</a>${off(p) ? `<span class="off">${t('خصم {0}%', off(p))}</span>` : ''}${favBtn(p)}<button class="add" data-add="${p.id}" aria-label="${t('أضف للسلة')}: ${esc(nm(p))}" ${p.stock > 0 && !isMine(p) ? '' : 'disabled'}>${isMine(p) ? t('منتجك') : p.stock > 0 ? t('أضف للسلة') : t('خلصت الكمية')}</button></article>`;
-const empty = (img, text, href, label) => `<div class="empty"><img src="img/${img}.webp" alt=""><p>${text}</p>${href ? `<a class="cta" href="${href}">${label}</a>` : ''}</div>`;
+const ICONS = {
+  box: '<path d="M12 3 3.5 7.3v9.4L12 21l8.5-4.3V7.3zM3.5 7.3 12 11.6l8.5-4.3M12 11.6V21"/>',
+  cart: '<path d="M3 4h2.5l2.2 11h10l2-7.5H6.4"/><circle cx="9" cy="19" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/>',
+  chat: '<path d="M4 5h16v11H11l-4.5 4v-4H4z"/>',
+  truck: '<path d="M2.5 6h11v10h-11zM13.5 9.5h4l3.5 3.5v3h-7.5"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+  cash: '<path d="M3 7h18v10H3z"/><circle cx="12" cy="12" r="2.3"/><path d="M6.5 12h.01M17.5 12h.01"/>'
+};
+const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+const empty = (img, text, href, label) => `<div class="empty">${icon(img)}<p>${text}</p>${href ? `<a class="cta" href="${href}">${label}</a>` : ''}</div>`;
 const qtyHtml = (id, q, max) => `<span class="qty"><button data-q="${id}" data-d="1" aria-label="${t('زوّد')}" ${q >= max ? 'disabled' : ''}>+</button><b>${q}</b><button data-q="${id}" data-d="-1" aria-label="${t('قلّل')}" ${q <= 1 ? 'disabled' : ''}>−</button></span>`;
 const totals = gov => { const s = subtotal(); return `<div><span>${t('المنتجات')}</span><b>${money(s)}</b></div>` + (gov ? `<div><span>${t('الشحن إلى {0}', esc(t(gov)))}${parcels() > 1 ? ` (${t('{0} بايعين', parcels())})` : ''}</span><b>${money(shipping(gov))}</b></div><div class="tot"><span>${t('الإجمالي')}</span><span>${money(s + shipping(gov))}</span></div>` : `<div class="soft"><span>${t('الشحن بيتحسب حسب المحافظة')}</span></div>`); };
 
@@ -93,23 +101,26 @@ function toast(text, label, fn, ms = 5000) {
 }
 
 /* ---------- الصفحات ---------- */
-const SHELF = [['couch-and-lamp', 200, 'xs'], ['laptop', 150], ['teddy-bear', 165], ['bicycle', 185, 'xs'], ['handbag', 130], ['headphone', 150], ['dress', 175, 'xs'], ['camera-with-flash', 125], ['guitar', 190, 'xs'], ['potted-plant', 150]];
+const SCENES = [['sofa', 1], ['luggage', 1], ['cooking', 1], ['teddy_bear', 1], ['headphone', 2]];   // صور واجهة الصفحة الرئيسية من shots/
 const views = {
   home() {
     const deals = all().filter(off).sort((a, b) => off(b) - off(a)).slice(0, 5), used = all().filter(p => p.cond === 'used').slice(0, 5);
     const fresh = all().filter(p => !p.demo).slice(0, 5);
     const row = (title, h, items) => items.length ? `<section class="wrap"><div class="head"><h2>${title}</h2><a href="${h}">${t('شوف الكل')}</a></div><div class="grid">${items.map(card).join('')}</div></section>` : '';
-    return `<section class="hero"><div class="in"><h1>${t('كل اللي محتاجه في مكان واحد')}</h1><p>${t('{0} قسم من الموبايلات للأثاث للسوبر ماركت، اشتري منهم أو اعرض منتجك.', CATS.length)}</p>
-      <div class="acts"><a class="cta" href="#all">${t('ابدأ التسوق')}</a><a class="ghost" href="#sell">${t('بيع منتجك')}</a></div>
-      <div class="shelf">${SHELF.map(([id, w, c]) => { const p = PRODUCTS.find(p => p.id === id); return `<a href="#cat-${p.cat}" class="${c || ''}" style="width:${w}px"><img src="img/${p.img}.webp" alt="${t(catOf(p.cat).name)}"></a>`; }).join('')}</div></div></section>
-      <section class="wrap"><h2>${t('الأقسام')}</h2><div class="cats">${CATS.map(c => `<a class="tint" style="--t:${c.tint}" href="#cat-${c.id}"><img src="img/${c.img}.webp" alt="">${t(c.name)}</a>`).join('')}</div></section>
+    const inCat = id => row(t(catOf(id).name), '#cat-' + id, all().filter(p => p.cat === id).slice(0, 5));
+    return `<section class="hero"><div class="in"><div class="say"><h1>${t('كل اللي محتاجه في مكان واحد')}</h1><p>${t('{0} قسم من الموبايلات للأثاث للسوبر ماركت، اشتري منهم أو اعرض منتجك.', CATS.length)}</p>
+      <div class="acts"><a class="cta" href="#all">${t('ابدأ التسوق')}</a><a class="ghost" href="#sell">${t('بيع منتجك')}</a></div></div>
+      <div class="scenes">${SCENES.map(([img, n]) => { const c = catOf(PRODUCTS.find(p => p.img === img).cat); return `<a href="#cat-${c.id}"><img src="shots/${img}_${n}.webp" alt=""><span>${t(c.name)}</span></a>`; }).join('')}</div></div></section>
+      <ul class="perks wrap"><li>${icon('cash')}${t('الدفع كاش عند الاستلام')}</li><li>${icon('truck')}${t('توصيل لكل المحافظات')}</li><li>${icon('chat')}${t('كلّم البايع قبل ما تشتري')}</li></ul>
+      <section class="wrap"><h2>${t('الأقسام')}</h2><div class="cats">${CATS.map(c => `<a href="#cat-${c.id}"><img src="img/${c.img}.webp" alt="">${t(c.name)}</a>`).join('')}</div></section>
       ${row(t('وصل جديد'), '#all', fresh)}${row(t('أكبر الخصومات'), '#deals', deals)}
-      <section class="sellband"><div class="wrap"><img src="img/package.webp" alt=""><div><h2>${t('عندك حاجة مش محتاجها؟')}</h2><p>${t('صوّرها، حدد سعرها، وانشرها في القسم المناسب.')}</p><a class="cta" href="#sell">${t('اعرض منتجك')}</a></div></div></section>
-      ${row(t('مستعمل بحالة كويسة'), '#used', used)}`;
+      ${inCat('furniture')}
+      <section class="sellband"><div class="wrap"><img src="img/bicycle.webp" alt="" loading="lazy"><div><h2>${t('عندك حاجة مش محتاجها؟')}</h2><p>${t('صوّرها، حدد سعرها، وانشرها في القسم المناسب.')}</p><a class="cta" href="#sell">${t('اعرض منتجك')}</a></div></div></section>
+      ${row(t('مستعمل بحالة كويسة'), '#used', used)}${inCat('shoes')}`;
   },
   product(id) {
     const p = find(id);
-    if (!p) return `<section class="wrap">${state === 'loading' ? `<p role="status">${t('بنحمّل المنتج…')}</p>` : empty('package', t('المنتج ده مش موجود أو اتشال.'), '#all', t('كل المنتجات'))}</section>`;
+    if (!p) return `<section class="wrap">${state === 'loading' ? `<p role="status">${t('بنحمّل المنتج…')}</p>` : empty('box', t('المنتج ده مش موجود أو اتشال.'), '#all', t('كل المنتجات'))}</section>`;
     const c = catOf(p.cat), rel = all().filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 5), own = isMine(p), rItem = ofItem(p), rSeller = ofSeller(p);
     return `<section class="wrap"><div class="product">${gallery(p)}<div class="info"><a href="#cat-${c.id}">${t(c.name)}</a><h1>${esc(nm(p))}</h1>${avgHtml(rItem)}${priceHtml(p)}<p>${esc(ds(p))}</p>
       <dl class="facts"><dt>${t('الحالة')}</dt><dd>${p.cond === 'used' ? t('مستعمل') : t('جديد')}</dd><dt>${t('المتاح')}</dt><dd>${p.stock > 0 ? p.stock : t('خلصت الكمية')}</dd><dt>${t('المكان')}</dt><dd>${esc(t(p.city))}</dd><dt>${t('البايع')}</dt><dd>${esc(t(p.seller))} ${avgHtml(rSeller)}</dd></dl>
@@ -124,9 +135,16 @@ const views = {
       ${o.items.map(i => part(i.id, esc(nm(i)), pic(i), old(i.id))).join('')}${part('', `${t('البايع')}: ${esc(t(o.sellerName))}`, '', old(''))}
       <p class="err" id="rErr" role="alert"></p><button class="cta" id="rBtn">${t('ابعت التقييم')}</button></form></section>`;
   },
+  credits() {
+    const cc = (v, text) => `<a href="https://creativecommons.org/licenses/by/${v}/">${text}</a>`;
+    return `<section class="wrap credits"><h1>${t('مصادر الصور')}</h1><p>${t('صور منتجات العرض صور حقيقية متاحة برخص مفتوحة، واتقصّت واتصغّرت عشان تناسب الموقع. أصحابها ملهمش علاقة بالتطبيق.')}</p>
+      <h2>Amazon Berkeley Objects</h2><p>${t('كل الصور ما عدا اللي في القايمة تحت.')}</p><p dir="ltr"><a href="https://amazon-berkeley-objects.s3.amazonaws.com/index.html">Amazon Berkeley Objects</a>, © Amazon.com, ${cc('4.0', 'CC BY 4.0')}. Dataset: Matthieu Guillaumin, Thomas Dideriksen, Kenan Deng, Himanshu Arora (Amazon.com), Jasmine Collins, Jitendra Malik (UC Berkeley).</p>
+      <h2>Flickr</h2><p>${t('الصور دي برخصة')} ${cc('2.0', 'CC BY 2.0')}</p>
+      <ul>${CREDITS.map(([img, title, by, url]) => `<li><img src="img/${img}.webp" alt="" loading="lazy"><span>${esc(nm(PRODUCTS.find(p => p.img === img)))}<br><bdi dir="ltr"><a href="${esc(url)}">${esc(title)}</a>, © ${esc(by)}</bdi></span></li>`).join('')}</ul></section>`;
+  },
   cart() {
     const ls = lines();
-    if (!ls.length) return `<section class="wrap"><h1>${t('السلة')}</h1>${empty('shopping_cart', t('السلة فاضية.'), '#all', t('ابدأ التسوق'))}</section>`;
+    if (!ls.length) return `<section class="wrap"><h1>${t('السلة')}</h1>${empty('cart', t('السلة فاضية.'), '#all', t('ابدأ التسوق'))}</section>`;
     return `<section class="wrap"><h1>${t('السلة')}</h1><div class="two"><div>${ls.map(({ p, qty }) => `<div class="line"><a href="#p-${p.id}" aria-hidden="true" tabindex="-1">${pic(p)}</a><div><h3><a href="#p-${p.id}">${esc(nm(p))}</a></h3><div class="meta">${t('البايع')}: ${esc(t(p.seller))}</div>${qtyHtml(p.id, qty, p.stock)}</div><div class="end"><b>${money(p.price * qty)}</b><button class="link" data-del="${p.id}">${t('شيل من السلة')}</button></div></div>`).join('')}</div>
       <aside class="sum">${totals()}<a class="cta" href="#checkout">${t('إتمام الطلب')}</a></aside></div></section>`;
   },
@@ -142,10 +160,10 @@ const views = {
   },
   messages() {
     const cs = D.convs.map(c => ({ c, last: D.msgs.filter(m => m.conv === c.id).at(-1) })).filter(x => x.last).sort((a, b) => b.last.at - a.last.at);
-    return `<section class="wrap"><h1>${t('الرسائل')}</h1>${cs.length ? cs.map(({ c, last }) => `<a class="conv" href="#chat-${c.id}">${pic(find(c.listing) || { img: 'package', cat: '' })}<span><b>${esc(t(other(c)))}</b><span class="meta">${esc(convName(c))}</span><span class="last">${last.from === ME.id ? t('إنت: ') : ''}${esc(last.text)}</span></span>${unread(c.id) ? `<i class="dot">${unread(c.id)}</i>` : ''}</a>`).join('') : empty('mobile_phone', t('مفيش رسائل لسه. افتح أي منتج ودوس "كلّم البايع".'), '#all', t('كل المنتجات'))}</section>`;
+    return `<section class="wrap"><h1>${t('الرسائل')}</h1>${cs.length ? cs.map(({ c, last }) => `<a class="conv" href="#chat-${c.id}">${pic(find(c.listing) || { img: 'package', cat: '' })}<span><b>${esc(t(other(c)))}</b><span class="meta">${esc(convName(c))}</span><span class="last">${last.from === ME.id ? t('إنت: ') : ''}${esc(last.text)}</span></span>${unread(c.id) ? `<i class="dot">${unread(c.id)}</i>` : ''}</a>`).join('') : empty('chat', t('مفيش رسائل لسه. افتح أي منتج ودوس "كلّم البايع".'), '#all', t('كل المنتجات'))}</section>`;
   },
   done() {
-    return `<section class="wrap">${empty('delivery_truck', `<strong>${t('طلبك اتسجل')}</strong><br>${t('البايع هيشوف طلبك ويأكده، والدفع كاش عند الاستلام.')}${api?.kind === 'demo' ? `<br><span class="soft">${t('دي نسخة تجريبية، فمفيش شحنة حقيقية هتوصل.')}</span>` : ''}`, '#account', t('شوف طلباتي'))}</section>`;
+    return `<section class="wrap">${empty('truck', `<strong>${t('طلبك اتسجل')}</strong><br>${t('البايع هيشوف طلبك ويأكده، والدفع كاش عند الاستلام.')}${api?.kind === 'demo' ? `<br><span class="soft">${t('دي نسخة تجريبية، فمفيش شحنة حقيقية هتوصل.')}</span>` : ''}`, '#account', t('شوف طلباتي'))}</section>`;
   }
 };
 const needsFee = p => !isPaid(p) && !p.blocked && payOf(p.id)?.status !== 'pending';
@@ -215,7 +233,7 @@ function renderList(route) {
   const chip = (h, t) => `<a href="#${h}" ${h === route ? 'aria-current="page"' : ''}>${t}</a>`;
   const chips = chip('all', t('الكل')) + chip('deals', t('العروض')) + CATS.map(c => chip('cat-' + c.id, t(c.name))).join('');
   if ($('chips').dataset.r !== route) { $('chips').innerHTML = chips; $('chips').dataset.r = route; $('chips').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
-  $('listGrid').innerHTML = items.length ? items.map(card).join('') : empty('package', t('مفيش منتجات بالمواصفات دي. جرّب كلمة تانية أو امسح الفلاتر.'));
+  $('listGrid').innerHTML = items.length ? items.map(card).join('') : empty('box', t('مفيش منتجات بالمواصفات دي. جرّب كلمة تانية أو امسح الفلاتر.'));
 }
 
 /* ---------- نموذج البيع ---------- */
@@ -237,7 +255,7 @@ function renderPics() {
   $('photoNote').hidden = api?.saved !== 'browser';
   const imgs = ['package', ...PRODUCTS.filter(p => p.cat === $('sCat').value).map(p => p.img)];
   if (!imgs.includes(pick)) pick = imgs[1] || 'package';
-  $('pics').innerHTML = imgs.map(i => `<button type="button" data-pick="${i}" aria-pressed="${i === pick && !photos.length}" aria-label="${i === 'package' ? t('كرتونة') : esc(nm(PRODUCTS.find(p => p.img === i)))}"><img src="img/${i}.webp" alt=""></button>`).join('');
+  $('pics').innerHTML = imgs.map(i => `<button type="button" data-pick="${i}" aria-pressed="${i === pick && !photos.length}" aria-label="${i === 'package' ? t('من غير صورة') : esc(nm(PRODUCTS.find(p => p.img === i)))}"><img src="img/${i}.webp" alt=""></button>`).join('');
   preview();
 }
 function sellLabels() {
@@ -289,7 +307,7 @@ function render() {
   else if (r.startsWith('pay-') && renderPay(r.slice(4))) show = 'payView';
   else if (r === 'admin' && renderAdmin()) show = 'adminView';
   else if (r.startsWith('rate-') && api.rate && D.orders.some(o => o.id === r.slice(5) && o.buyer === ME.id && o.status === 'delivered')) html = views.rate(r.slice(5));
-  else html = r.startsWith('p-') ? views.product(r.slice(2)) : r.startsWith('done-') ? views.done() : r === 'cart' || r === 'checkout' ? views.cart() : /^(messages|chat-)/.test(r) ? views.messages() : /^(account|edit-|pay-|admin|rate-)/.test(r) ? views.account() : views.home();
+  else html = r.startsWith('p-') ? views.product(r.slice(2)) : r.startsWith('done-') ? views.done() : r === 'cart' || r === 'checkout' ? views.cart() : /^(messages|chat-)/.test(r) ? views.messages() : /^(account|edit-|pay-|admin|rate-)/.test(r) ? views.account() : r === 'credits' ? views.credits() : views.home();
   for (const id of ['view', 'listView', 'loginView', 'sellView', 'checkoutView', 'chatView', 'payView', 'adminView']) $(id).hidden = id !== show;
   if (show === 'view') {
     // بلاغ بيتكتب دلوقتي: ما نمسحوش لو وصل تحديث
@@ -330,9 +348,10 @@ $('backBtn').addEventListener('click', () => { if (step > 0) history.back(); els
 /* ---------- صور المنتج في صفحته ---------- */
 let shot = {}, touchX = null;
 function gallery(p) {
-  const ph = photosOf(p); if (ph.length < 2 || !api) return pic(p);
+  const own = photosOf(p), ph = own.length ? (api ? own.map(api.photoUrl) : []) : [src(p), ...p.shots || []];
+  if (ph.length < 2) return pic(p);
   const i = shot.id === p.id ? Math.min(shot.i, ph.length - 1) : 0;
-  return `<div class="gallery" data-n="${ph.length}" data-i="${i}">${pic({ ...p, photo: ph[i] })}<div class="scroll shots">${ph.map((id, j) => `<button data-shot="${j}" aria-pressed="${i === j}" aria-label="${t('الصورة {0} من {1}', j + 1, ph.length)}"><img src="${esc(api.photoUrl(id))}" alt=""></button>`).join('')}</div></div>`;
+  return `<div class="gallery" data-n="${ph.length}" data-i="${i}">${pic(p, esc(ph[i]))}<div class="scroll shots">${ph.map((url, j) => `<button data-shot="${j}" aria-pressed="${i === j}" aria-label="${t('الصورة {0} من {1}', j + 1, ph.length)}"><img src="${esc(url)}" alt=""></button>`).join('')}</div></div>`;
 }
 document.addEventListener('touchstart', e => { touchX = e.target.closest('.gallery .pic') && e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
 document.addEventListener('touchend', e => {

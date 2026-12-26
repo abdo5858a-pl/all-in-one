@@ -11,8 +11,8 @@ if url and (key.startswith('sb_secret_') or not url.startswith('https://')):
 out.mkdir(parents=True, exist_ok=True)
 for f in ['style.css', 'data.js', 'en.js', 'backend.js', 'app.js', 'config.js']:
     shutil.copyfile(src / f, out / f)
-for d in ['img', 'icons', 'logo']:
-    (out / d).mkdir(exist_ok=True)
+for d in ['img', 'shots', 'icons', 'logo']:
+    shutil.rmtree(out / d, ignore_errors=True); (out / d).mkdir()
     for f in (src / d).iterdir():
         if d != 'logo' or re.match(r'logo-(light|dark)\.', f.name): shutil.copyfile(f, out / d / f.name)
 if url:
@@ -34,5 +34,6 @@ icon = lambda n, s, p: {'src': f'icons/{n}.png', 'sizes': f'{s}x{s}', 'type': 'i
     'icons': [icon('icon-192', 192, 'any'), icon('icon-512', 512, 'any'), icon('maskable-512', 512, 'maskable')]}, ensure_ascii=False, indent=2))
 core = ['index.html', 'style.css', 'data.js', 'en.js', 'config.js', 'backend.js', 'app.js', 'manifest.webmanifest']
 files = core + sorted(f'{d}/{f.name}' for d in ['img', 'icons'] for f in (out / d).iterdir())
-version = hashlib.sha256(b''.join((out / f).read_bytes() for f in files)).hexdigest()[:10]
+shots = sorted(f'shots/{f.name}' for f in (out / 'shots').iterdir())   # بتتحفظ لما تتفتح، مش مع التثبيت
+version = hashlib.sha256(b''.join((out / f).read_bytes() for f in files + shots)).hexdigest()[:10]
 (out / 'sw.js').write_text((src / 'backend/sw.js').read_text().replace('__VERSION__', version).replace('__FILES__', json.dumps(['./'] + files[1:])))

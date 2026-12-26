@@ -8,7 +8,7 @@ addEventListener('fetch', e => {
   e.respondWith((async () => {
     const c = await caches.open(CACHE), hit = () => c.match(r, { ignoreSearch: own }).then(x => x || (r.mode === 'navigate' ? c.match('./') : undefined));
     // الصور والخطوط ما بتتغيرش، فمن المحفوظ على طول
-    if (font || /\/(img|icons|logo)\//.test(u.pathname)) { const x = await hit(); if (x) return x; }
+    if (font || /\/(img|shots|icons|logo)\//.test(u.pathname)) { const x = await hit(); if (x) return x; }
     try { const x = await fetch(r.mode === 'navigate' || font ? r : new Request(r, { cache: 'no-cache' })); if (x.ok || x.type === 'opaque') c.put(r, x.clone()); return x; }
     catch (err) { const x = await hit(); if (x) return x; throw err; }
   })());
