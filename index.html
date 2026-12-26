@@ -94,10 +94,10 @@
     <div class="block"><h2>بلاغات عن منتجات</h2><div id="aReports"></div></div>
     <div class="block"><h2>نسب الرسوم والشحن</h2>
       <form id="adminForm" class="form narrow" novalidate>
-        <div class="row"><label>نسبة البايع من سعر المنتج (%)<input id="aRate" inputmode="decimal"></label><label id="aBuyBox">نسبة المشتري من سعر المنتجات (%)<input id="aBuy" inputmode="decimal"></label></div>
-        <fieldset><legend>نسبة بايع خاصة لقسم معيّن (%)</legend><p class="soft">سيب الخانة فاضية عشان القسم يمشي على النسبة العامة، أو اكتب 0 عشان النشر فيه يبقى مجاني.</p><div class="rates" id="aRates"></div></fieldset>
+        <label>النسبة العامة من سعر المنتج (%)<input id="aRate" inputmode="decimal"></label>
+        <fieldset><legend>نسبة خاصة لقسم معيّن (%)</legend><p class="soft">سيب الخانة فاضية عشان القسم يمشي على النسبة العامة، أو اكتب 0 عشان النشر فيه يبقى مجاني.</p><div class="rates" id="aRates"></div></fieldset>
         <p class="soft">التغيير بيمشي على المنتجات الجديدة وزيادات السعر بس. اللي اتدفعت رسومه مش بيدفع تاني.</p>
-        <label>بيانات التحويل اللي بتظهر للبايع والمشتري<input id="aPay" maxlength="120" placeholder="رقم المحفظة أو عنوان إنستاباي"></label>
+        <label>بيانات التحويل اللي بتظهر للبايعين<input id="aPay" maxlength="120" placeholder="رقم المحفظة أو عنوان إنستاباي"></label>
         <div class="row"><label>شحن القاهرة الكبرى<input id="aNear" inputmode="numeric"></label><label>شحن باقي المحافظات<input id="aFar" inputmode="numeric"></label></div>
         <p class="err" id="aErr" role="alert"></p>
         <button class="cta" id="aBtn">احفظ</button>
@@ -114,15 +114,9 @@
         <label>المحافظة<select id="oGov"></select></label>
         <label>العنوان بالتفصيل<textarea id="oAddr" rows="3" placeholder="الشارع، رقم العمارة، الدور، علامة مميزة"></textarea></label>
         <label>ملاحظات للمندوب (اختياري)<input id="oNote"></label>
-        <fieldset id="oFee" class="fee" hidden><legend>تحويل رسوم التطبيق</legend>
-          <p id="oPay"></p>
-          <label>رقم عملية التحويل<input id="oRef" maxlength="60" dir="ltr" autocomplete="off"></label>
-          <p class="soft">الزرار هيشتغل بعد ما تكتب رقم العملية، 6 خانات أو أكتر.</p>
-          <p class="soft" id="oTrial">دي نسخة تجريبية، فما تحوّلش فلوس حقيقية. اكتب أي رقم عشان تجرّب.</p>
-        </fieldset>
-        <p class="note" id="oCash"></p>
+        <p class="note">الدفع كاش عند الاستلام.</p>
         <p class="err" id="oErr" role="alert"></p>
-        <button class="cta" id="oBtn">أكّد الطلب</button>
+        <button class="cta">أكّد الطلب</button>
       </form>
       <aside id="oSum" class="sum"></aside>
     </div>

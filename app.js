@@ -90,25 +90,17 @@ const favBtn = p => `<button class="fav" data-fav="${p.id}" aria-pressed="${favs
 const card = p => `<article class="card"><a href="#p-${p.id}">${pic(p)}<h3>${esc(nm(p))}</h3>${priceHtml(p)}<div class="meta">${p.cond === 'used' ? t('مستعمل') + t('، ') : ''}${esc(t(p.city))}</div>${avgHtml(ofItem(p))}</a>${off(p) ? `<span class="off">${t('خصم {0}%', off(p))}</span>` : ''}${favBtn(p)}<button class="add" data-add="${p.id}" aria-label="${t('أضف للسلة')}: ${esc(nm(p))}" ${p.stock > 0 && !isMine(p) ? '' : 'disabled'}>${isMine(p) ? t('منتجك') : p.stock > 0 ? t('أضف للسلة') : t('خلصت الكمية')}</button></article>`;
 const empty = (img, text, href, label) => `<div class="empty"><img src="img/${img}.webp" alt=""><p>${text}</p>${href ? `<a class="cta" href="${href}">${label}</a>` : ''}</div>`;
 const qtyHtml = (id, q, max) => `<span class="qty"><button data-q="${id}" data-d="1" aria-label="${t('زوّد')}" ${q >= max ? 'disabled' : ''}>+</button><b>${q}</b><button data-q="${id}" data-d="-1" aria-label="${t('قلّل')}" ${q <= 1 ? 'disabled' : ''}>−</button></span>`;
-const totals = gov => {
-  const s = subtotal(), fee = buyFee(D.settings, s), ship = gov ? shipping(gov) : 0, line = (k, v, c = '') => `<div class="${c}"><span>${k}</span><b>${v}</b></div>`;
-  return line(t('المنتجات'), money(s)) + (gov ? line(t('الشحن إلى {0}', esc(t(gov))) + (parcels() > 1 ? ` (${t('{0} بايعين', parcels())})` : ''), money(ship)) : '')
-    + (fee ? line(t('رسوم التطبيق ({0})', `<bdi>${D.settings.buyRate}%</bdi>`), money(fee)) : '')
-    + (gov ? line(t('الإجمالي'), money(s + ship + fee), 'tot') + (fee ? line(t('تحوّله دلوقتي'), money(fee)) + line(t('كاش عند الاستلام'), money(s + ship)) : '') : `<div class="soft"><span>${t('الشحن بيتحسب حسب المحافظة')}</span></div>`);
-};
-// خانة تحويل الرسوم في البيع (s) والشراء (o): الزرار مقفول لحد ما رقم العملية يتكتب
+const totals = gov => { const s = subtotal(); return `<div><span>${t('المنتجات')}</span><b>${money(s)}</b></div>` + (gov ? `<div><span>${t('الشحن إلى {0}', esc(t(gov)))}${parcels() > 1 ? ` (${t('{0} بايعين', parcels())})` : ''}</span><b>${money(shipping(gov))}</b></div><div class="tot"><span>${t('الإجمالي')}</span><span>${money(s + shipping(gov))}</span></div>` : `<div class="soft"><span>${t('الشحن بيتحسب حسب المحافظة')}</span></div>`); };
+// خانة تحويل رسوم النشر: الزرار مقفول لحد ما رقم العملية يتكتب
 let sellFee = 0;
 const refOf = id => digits($(id).value).replace(/\s/g, ''), refOk = v => /^[A-Za-z0-9-]{6,60}$/.test(v);
-function feeBox(k, due) {
-  $(k + 'Fee').hidden = !due;
-  $(k + 'Pay').textContent = D.settings.payTo ? t('حوّل {0} على: {1}', money(due), t(D.settings.payTo)) : t('صاحب التطبيق لسه ما كتبش بيانات التحويل.');
-  $(k + 'Trial').hidden = api?.kind !== 'demo';
+function feeBox(due) {
+  $('sFee').hidden = !due;
+  $('sPay').textContent = D.settings.payTo ? t('حوّل {0} على: {1}', money(due), t(D.settings.payTo)) : t('صاحب التطبيق لسه ما كتبش بيانات التحويل.');
+  $('sTrial').hidden = api?.kind !== 'demo';
   gates();
 }
-function gates() {
-  const shut = (due, id) => due > 0 && !(D.settings.payTo && refOk(refOf(id)));
-  $('sBtn').disabled = shut(sellFee, 'sRef'); $('oBtn').disabled = shut(buyFee(D.settings, subtotal()), 'oRef');
-}
+const gates = () => { $('sBtn').disabled = sellFee > 0 && !(D.settings.payTo && refOk(refOf('sRef'))); };
 
 let toastTimer;
 function toast(text, label, fn, ms = 5000) {
@@ -156,7 +148,7 @@ const views = {
       <aside class="sum">${totals()}<a class="cta" href="#checkout">${t('إتمام الطلب')}</a></aside></div></section>`;
   },
   account() {
-    const fv = favs.map(find).filter(p => p && !p.paused && !p.blocked && isPaid(p)), bought = D.orders.filter(o => o.buyer === ME.id), sold = D.orders.filter(o => o.seller === ME.id && o.status !== 'fee'), my = mine();
+    const fv = favs.map(find).filter(p => p && !p.paused && !p.blocked && isPaid(p)), bought = D.orders.filter(o => o.buyer === ME.id), sold = D.orders.filter(o => o.seller === ME.id), my = mine();
     const block = (title, body) => `<div class="block"><h2>${title}</h2>${body}</div>`, none = s => `<p class="soft">${s}</p>`;
     return `<section class="wrap"><div class="head"><h1>${api.kind === 'live' ? esc(ME.name) : t('حسابي')}</h1><div class="acts">${ME.admin ? `<a class="cta" href="#admin">${t('لوحة التحكم')}</a>` : ''}<a class="ghost" href="#messages">${t('الرسائل')}${unread() ? ` (${unread()})` : ''}</a>${canInstall() ? `<button class="ghost" data-install>${t('ثبّت التطبيق')}</button>` : ''}${api.kind === 'live' ? `<button class="ghost" data-out>${t('خروج')}</button>` : ''}</div></div>
       ${api.saved === 'browser' ? `<p class="note" style="margin-top:14px">${t('بياناتك محفوظة على المتصفح ده بس، ومش هتظهر على جهاز تاني.')}</p>` : ''}
@@ -170,18 +162,18 @@ const views = {
     return `<section class="wrap"><h1>${t('الرسائل')}</h1>${cs.length ? cs.map(({ c, last }) => `<a class="conv" href="#chat-${c.id}">${pic(find(c.listing) || { img: 'package', cat: '' })}<span><b>${esc(t(other(c)))}</b><span class="meta">${esc(convName(c))}</span><span class="last">${last.from === ME.id ? t('إنت: ') : ''}${esc(last.auto ? t(last.text) : last.text)}</span></span>${unread(c.id) ? `<i class="dot">${unread(c.id)}</i>` : ''}</a>`).join('') : empty('mobile_phone', t('مفيش رسائل لسه. افتح أي منتج ودوس "كلّم البايع".'), '#all', t('كل المنتجات'))}</section>`;
   },
   done() {
-    return `<section class="wrap">${empty('delivery_truck', `<strong>${t('طلبك اتسجل')}</strong><br>${t(D.orders[0]?.status === 'fee' ? 'رسومك بتتراجع، والطلب هيوصل للبايع أول ما التحويل يتأكد.' : 'البايع هيشوف طلبك ويأكده، والدفع كاش عند الاستلام.')}${api?.kind === 'demo' ? `<br><span class="soft">${t('دي نسخة تجريبية، فمفيش شحنة حقيقية هتوصل.')}</span>` : ''}`, '#account', t('شوف طلباتي'))}</section>`;
+    return `<section class="wrap">${empty('delivery_truck', `<strong>${t('طلبك اتسجل')}</strong><br>${t('البايع هيشوف طلبك ويأكده، والدفع كاش عند الاستلام.')}${api?.kind === 'demo' ? `<br><span class="soft">${t('دي نسخة تجريبية، فمفيش شحنة حقيقية هتوصل.')}</span>` : ''}`, '#account', t('شوف طلباتي'))}</section>`;
   }
 };
 const needsFee = p => !isPaid(p) && !p.blocked && payOf(p.id)?.status !== 'pending';
 const feeState = p => ({ pending: t('التحويل بيتراجع'), rejected: t('التحويل اترفض، راجع رقم العملية') })[payOf(p.id)?.status] || (p.paidPrice ? t('مستني فرق الرسوم') : t('مستني دفع الرسوم'));
 const isRated = o => (D.reviews || []).some(r => r.order === o.id);
-const STATUS = { fee: 'مستني تأكيد الرسوم', placed: 'مستني تأكيد البايع', confirmed: 'البايع أكّد الطلب', shipped: 'في الطريق', delivered: 'اتسلّم', cancelled: 'ملغي' };
+const STATUS = { placed: 'مستني تأكيد البايع', confirmed: 'البايع أكّد الطلب', shipped: 'في الطريق', delivered: 'اتسلّم', cancelled: 'ملغي' };
 const STEP = { placed: 'أكّد الطلب', confirmed: 'اتشحن', shipped: 'اتسلّم' };
 const day = at => new Date(Number(at)).toLocaleDateString(lang === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
 const other = c => c.buyer === ME.id ? c.sellerName : c.buyerName;
 const convName = c => { const p = find(c.listing); return p ? nm(p) : c.listingName; };
-const orderCard = (o, asSeller) => `<article class="order"><header><span>${t('طلب {0}', esc(String(o.id).slice(-6).toUpperCase()))}</span><span class="${o.status === 'cancelled' ? 'danger' : ''}">${t(o.feeBad ? 'اتلغى لأن تحويل الرسوم اترفض' : STATUS[o.status] || STATUS.placed)}</span></header><div class="mini">${o.items.map(i => `<img src="${src(i)}" alt="">`).join('')}</div><p>${o.items.map(i => `${esc(nm(i))} × ${Number(i.qty) || 1}`).join(t('، '))}</p><p class="soft">${day(o.at)}${t('، ')}${asSeller ? '' : `${t('البايع')}: ${esc(t(o.sellerName))}${t('، ')}`}${esc(t(o.gov))}</p>${asSeller ? `<p>${esc(o.name)}${t('، ')}<bdi dir="ltr">${esc(o.phone)}</bdi><br>${esc(o.address)}${o.note ? `<br>${esc(o.note)}` : ''}</p>` : ''}<div class="price">${money(o.total)}</div>${o.fee && !asSeller ? `<p class="soft">${t('كاش عند الاستلام، غير رسوم التطبيق {0} اللي حوّلتها برقم {1}.', money(o.fee), `<bdi>${esc(o.feeRef)}</bdi>`)}</p>` : ''}<div class="acts start">${asSeller && STEP[o.status] ? `<button class="cta" data-step="${esc(o.id)}">${t(STEP[o.status])}</button>` : ''}${!asSeller && o.status === 'shipped' ? `<button class="cta" data-got="${esc(o.id)}">${t('استلمت الطلب')}</button>` : ''}${!asSeller && o.status === 'delivered' && api.rate ? `<a class="${isRated(o) ? 'link' : 'cta'}" href="#rate-${esc(o.id)}">${t(isRated(o) ? 'عدّل تقييمك' : 'قيّم الطلب')}</a>` : ''}${['fee', 'placed'].includes(o.status) || (asSeller && o.status === 'confirmed') ? `<button class="link danger" data-cancel="${esc(o.id)}">${t('إلغاء الطلب')}</button>` : ''}</div></article>`;
+const orderCard = (o, asSeller) => `<article class="order"><header><span>${t('طلب {0}', esc(String(o.id).slice(-6).toUpperCase()))}</span><span class="${o.status === 'cancelled' ? 'danger' : ''}">${t(STATUS[o.status] || STATUS.placed)}</span></header><div class="mini">${o.items.map(i => `<img src="${src(i)}" alt="">`).join('')}</div><p>${o.items.map(i => `${esc(nm(i))} × ${Number(i.qty) || 1}`).join(t('، '))}</p><p class="soft">${day(o.at)}${t('، ')}${asSeller ? '' : `${t('البايع')}: ${esc(t(o.sellerName))}${t('، ')}`}${esc(t(o.gov))}</p>${asSeller ? `<p>${esc(o.name)}${t('، ')}<bdi dir="ltr">${esc(o.phone)}</bdi><br>${esc(o.address)}${o.note ? `<br>${esc(o.note)}` : ''}</p>` : ''}<div class="price">${money(o.total)}</div><div class="acts start">${asSeller && STEP[o.status] ? `<button class="cta" data-step="${esc(o.id)}">${t(STEP[o.status])}</button>` : ''}${!asSeller && o.status === 'shipped' ? `<button class="cta" data-got="${esc(o.id)}">${t('استلمت الطلب')}</button>` : ''}${!asSeller && o.status === 'delivered' && api.rate ? `<a class="${isRated(o) ? 'link' : 'cta'}" href="#rate-${esc(o.id)}">${t(isRated(o) ? 'عدّل تقييمك' : 'قيّم الطلب')}</a>` : ''}${o.status === 'placed' || (asSeller && o.status === 'confirmed') ? `<button class="link danger" data-cancel="${esc(o.id)}">${t('إلغاء الطلب')}</button>` : ''}</div></article>`;
 
 /* ---------- المحادثة ---------- */
 let chatId = '', shown = '';
@@ -215,11 +207,11 @@ function renderAdmin() {
   if (!ME?.admin || !D.stats) return false;
   const s = D.stats, wait = D.pays.filter(p => p.status === 'pending');
   $('aStats').innerHTML = [['رسوم وصلتك', money(s.collected)], ['رسوم مستنية تأكيدك', money(s.waiting)], ['مبيعات اتسلّمت', money(s.delivered)], ['طلبات', s.orders], ['منتجات معروضة', s.listings], ['حسابات', s.users]].map(([k, v]) => `<div><dt>${t(k)}</dt><dd>${v}</dd></div>`).join('');
-  $('aPays').innerHTML = wait.length ? wait.map(r => `<div class="order"><header><span>${r.orders ? t('رسوم مشتري') : `${t('رسوم بايع')}: ${esc(r.listingName)}`}</span><span>${money(r.amount)}</span></header><p>${esc(t(r.sellerName))}${t('، ')}${t(r.orders ? 'سعر المنتجات {0}' : 'سعر المنتج {0}', money(r.price))}</p><p>${t('رقم العملية')}: <bdi>${esc(r.ref)}</bdi></p><div class="acts start"><button class="cta" data-pay="${esc(r.id)}" data-ok="1">${t('الفلوس وصلت')}</button><button class="link danger" data-pay="${esc(r.id)}">${t('ارفض')}</button></div></div>`).join('') : `<p class="soft">${t('مفيش تحويلات مستنية.')}</p>`;
+  $('aPays').innerHTML = wait.length ? wait.map(r => `<div class="order"><header><span>${esc(r.listingName)}</span><span>${money(r.amount)}</span></header><p>${esc(t(r.sellerName))}${t('، ')}${t('سعر المنتج {0}', money(r.price))}</p><p>${t('رقم العملية')}: <bdi>${esc(r.ref)}</bdi></p><div class="acts start"><button class="cta" data-pay="${esc(r.id)}" data-ok="1">${t('الفلوس وصلت')}</button><button class="link danger" data-pay="${esc(r.id)}">${t('ارفض')}</button></div></div>`).join('') : `<p class="soft">${t('مفيش تحويلات مستنية.')}</p>`;
   $('aReports').innerHTML = D.reports.length ? D.reports.map(r => `<div class="order"><header><a href="#p-${esc(r.listing)}">${esc(r.listingName)}</a><span>${day(r.at)}</span></header><p>${esc(r.reason)}</p><div class="acts start"><button class="cta" data-block="${esc(r.listing)}" data-on="1">${t('احظر المنتج')}</button><button class="link" data-block="${esc(r.listing)}" data-on="">${t('البلاغ مش صحيح')}</button></div></div>`).join('') : `<p class="soft">${t('مفيش بلاغات.')}</p>`;
   if (!$('aRates').innerHTML) $('aRates').innerHTML = CATS.map(c => `<label><span></span><input id="rate-${c.id}" inputmode="decimal"></label>`).join('');
   CATS.forEach(c => { const i = $('rate-' + c.id); i.previousElementSibling.textContent = t(c.name); i.placeholder = t('العامة'); });
-  if (!filled) { filled = true; CATS.forEach(c => { $('rate-' + c.id).value = D.settings.rates[c.id] ?? ''; }); $('aPay').value = D.settings.payTo; $('aRate').value = D.settings.rate; $('aBuy').value = D.settings.buyRate ?? 0; $('aBuyBox').hidden = D.settings.buyRate === undefined; $('aNear').value = D.settings.shipNear; $('aFar').value = D.settings.shipFar; }
+  if (!filled) { filled = true; CATS.forEach(c => { $('rate-' + c.id).value = D.settings.rates[c.id] ?? ''; }); $('aPay').value = D.settings.payTo; $('aRate').value = D.settings.rate; $('aNear').value = D.settings.shipNear; $('aFar').value = D.settings.shipFar; }
   return true;
 }
 
@@ -253,7 +245,7 @@ function preview() {
   const waits = editing && payOf(editing)?.status === 'pending', pct = `<bdi>${rate}%</bdi>`;
   $('sNet').innerHTML = !rate ? t('النشر في القسم ده من غير رسوم.') : !d.price ? t('اكتب السعر عشان تشوف رسوم التطبيق ({0}) والباقي لك.', pct) : !due ? t('الرسوم مدفوعة.') : old?.paidPrice ? t('زوّدت السعر، ففيه فرق رسوم {0}. المنتج هيختفي لحد تأكيد الدفع.', money(due))
     : `<span><span>${t('السعر')}</span><b>${money(d.price)}</b></span><span><span>${t('رسوم التطبيق ({0})', pct)}</span><b class="danger">− ${money(due)}</b></span><span class="tot"><span>${t('الباقي لك')}</span><b>${money(d.price - due)}</b></span>`;
-  sellFee = waits ? 0 : due; feeBox('s', sellFee);
+  sellFee = waits ? 0 : due; feeBox(sellFee);
   $('sName').readOnly = $('sCat').disabled = !!old?.paidPrice; $('sLock').hidden = !old?.paidPrice;
   $('sBtn').textContent = t(editing ? 'احفظ التعديل' : 'انشر المنتج');
 }
@@ -312,7 +304,7 @@ function render() {
   if (list) { show = 'listView'; renderList(r); }
   else if (gated && !ME) { if (state === 'ready') show = 'loginView'; else html = `<section class="wrap"><p role="status">${state === 'loading' ? t('بنحمّل بياناتك…') : t('مش قادرين نوصل للبيانات. اتأكد من الاتصال وافتح الصفحة تاني.')}</p></section>`; }
   else if (r === 'sell' || (r.startsWith('edit-') && mine().some(p => p.id === r.slice(5)))) { show = 'sellView'; openSell(r.startsWith('edit-') ? r.slice(5) : ''); }
-  else if (r === 'checkout' && lines().length) { show = 'checkoutView'; $('oSum').innerHTML = lines().map(l => `<div><span>${esc(nm(l.p))} × ${l.qty}</span><span>${money(l.p.price * l.qty)}</span></div>`).join('') + totals($('oGov').value); const fee = buyFee(D.settings, subtotal()); feeBox('o', fee); $('oCash').textContent = t(fee ? 'باقي المبلغ بيتدفع كاش عند الاستلام.' : 'الدفع كاش عند الاستلام.'); }
+  else if (r === 'checkout' && lines().length) { show = 'checkoutView'; $('oSum').innerHTML = lines().map(l => `<div><span>${esc(nm(l.p))} × ${l.qty}</span><span>${money(l.p.price * l.qty)}</span></div>`).join('') + totals($('oGov').value); }
   else if (r.startsWith('chat-') && renderChat(r.slice(5))) show = 'chatView';
   else if (r.startsWith('pay-') && renderPay(r.slice(4))) show = 'payView';
   else if (r === 'admin' && renderAdmin()) show = 'adminView';
@@ -419,7 +411,7 @@ document.addEventListener('click', async e => {
       if (d.cancel) { await api.setStatus(d.cancel, 'cancelled'); toast(t('الطلب اتلغى')); }
       if (d.step) await api.setStatus(d.step, NEXT[D.orders.find(o => o.id === d.step).status]);
       if (d.got) { await api.setStatus(d.got, 'delivered'); api.rate ? toast(t('شكرًا، الطلب اتسلّم.'), t('قيّم الطلب'), () => go('rate-' + d.got)) : toast(t('شكرًا، الطلب اتسلّم.')); }
-      if (d.pay) { const buy = D.pays.find(r => r.id === d.pay)?.orders; await api.decidePay(d.pay, !!d.ok); toast(t(!d.ok ? 'التحويل اترفض' : buy ? 'الرسوم اتأكدت والطلب راح للبايع' : 'الرسوم اتأكدت والمنتج ظهر')); }
+      if (d.pay) { await api.decidePay(d.pay, !!d.ok); toast(t(d.ok ? 'الرسوم اتأكدت والمنتج ظهر' : 'التحويل اترفض')); }
       if (d.block) { await api.block(d.block, !!d.on); toast(d.on ? t('المنتج اتحظر') : t('اتحفظ')); }
     } catch (e) { toast(errText(e)); }
     b.disabled = false;
@@ -430,7 +422,6 @@ $('q').addEventListener('input', () => { if (route() === 'search') render(); });
 for (const id of ['fSort', 'fCond', 'fMin', 'fMax']) $(id).addEventListener('input', render);
 $('fClear').addEventListener('click', () => { for (const id of ['fSort', 'fCond', 'fMin', 'fMax']) $(id).value = ''; render(); });
 $('oGov').addEventListener('change', render);
-$('oRef').addEventListener('input', gates);
 $('sellForm').addEventListener('input', e => { if (e.target.id === 'sCat') { renderPics(); } else preview(); });
 
 $('sPhoto').addEventListener('change', async e => {
@@ -475,7 +466,7 @@ $('checkoutForm').addEventListener('submit', e => {
   const phone = digits($('oPhone').value).replace(/[\s-]/g, '').replace(/^(\+|00)20/, '0');
   if (!check('oErr', [['oName', $('oName').value.trim().length > 2, t('اكتب اسمك.')], ['oPhone', /^01[0125]\d{8}$/.test(phone), t('اكتب رقم موبايل مصري صحيح من 11 رقم.')], ['oAddr', $('oAddr').value.trim().length > 7, t('اكتب العنوان بالتفصيل.')]])) return;
   busy(e.submitter || $('checkoutForm').querySelector('.cta'), 'oErr', async () => {
-    await api.placeOrder({ name: $('oName').value.trim(), phone, gov: $('oGov').value, address: $('oAddr').value.trim(), note: $('oNote').value.trim(), ref: refOf('oRef') }, lines());
+    await api.placeOrder({ name: $('oName').value.trim(), phone, gov: $('oGov').value, address: $('oAddr').value.trim(), note: $('oNote').value.trim() }, lines());
     cart = {}; local.set('cart', cart); $('checkoutForm').reset(); go('done-ok');
   });
 });
@@ -494,8 +485,8 @@ $('payForm').addEventListener('submit', e => {
 $('adminForm').addEventListener('submit', e => {
   e.preventDefault(); const dec = v => v.trim() === '' ? NaN : Number(digits(v).replace(/[٫,]/, '.')), good = n => n >= 0 && n <= 50, rate = dec($('aRate').value), msg = t('النسبة من 0 لحد 50%.');
   const own = CATS.map(c => ['rate-' + c.id, $('rate-' + c.id).value.trim(), c.id]).filter(x => x[1]);
-  if (!check('aErr', [['aRate', good(rate), msg], ['aBuy', good(dec($('aBuy').value)), msg], ...CATS.map(c => ['rate-' + c.id, !$('rate-' + c.id).value.trim() || good(dec($('rate-' + c.id).value)), msg])])) return;
-  busy($('aBtn'), 'aErr', async () => { await api.saveSettings({ payTo: $('aPay').value.trim(), rate, buyRate: dec($('aBuy').value), rates: Object.fromEntries(own.map(x => [x[2], dec(x[1])])), shipNear: num($('aNear').value), shipFar: num($('aFar').value) }); toast(t('اتحفظ')); });
+  if (!check('aErr', [['aRate', good(rate), msg], ...CATS.map(c => ['rate-' + c.id, !$('rate-' + c.id).value.trim() || good(dec($('rate-' + c.id).value)), msg])])) return;
+  busy($('aBtn'), 'aErr', async () => { await api.saveSettings({ payTo: $('aPay').value.trim(), rate, rates: Object.fromEntries(own.map(x => [x[2], dec(x[1])])), shipNear: num($('aNear').value), shipFar: num($('aFar').value) }); toast(t('اتحفظ')); });
 });
 document.addEventListener('submit', async e => {
   const f = e.target.closest('.report'); if (!f) return; e.preventDefault();
