@@ -9,4 +9,4 @@
 
 الموقع بيتثبّت كتطبيق على الموبايل والكمبيوتر (`manifest.webmanifest` و`sw.js`)، وبيفتح من غير نت بعد أول زيارة.
 
-صور منتجات العرض من Amazon Berkeley Objects (CC BY 4.0) ومن مصورين على Flickr (CC BY 2.0)، والأسماء كلها في صفحة [مصادر الصور](https://abdo5858a-pl.github.io/all-in-one/#credits). الصور اتقصت واتصغرت.
+صور المنتجات من [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) برخصة MIT.
