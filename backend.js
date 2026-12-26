@@ -5,6 +5,8 @@ const blank = () => ({ listings: [], orders: [], convs: [], msgs: [], pays: [], 
 const rateOf = (st, cat) => Math.min(50, Math.max(0, Number(st.rates[cat] ?? st.rate) || 0));
 // رسوم النشر على الجزء من السعر اللي لسه ما اتدفعش عنه
 const feeDue = (st, p) => p.price <= (p.paidPrice || 0) || !rateOf(st, p.cat) ? 0 : Math.max(1, Math.round((p.price - (p.paidPrice || 0)) * rateOf(st, p.cat) / 100));
+// رسوم المشتري على مجموع أسعار المنتجات من غير الشحن
+const buyFee = (st, sum) => sum && st.buyRate > 0 ? Math.max(1, Math.round(sum * st.buyRate / 100)) : 0;
 const photosOf = p => p.photos?.length ? p.photos : p.photo ? [p.photo] : [];   // أول صورة هي الرئيسية
 const isPaid = p => p.price <= (p.paidPrice || 0);
 const NEXT = { placed: 'confirmed', confirmed: 'shipped', shipped: 'delivered' };
@@ -41,12 +43,12 @@ async function demoBackend(onChange) {
   const opens = async key => { try { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))].map(b => b.toString(16).padStart(2, '0')).join('') === OWNER_HASH; } catch { return false; } };
   me.admin = await opens(read('owner', ''));
   const DEMO_PAY = 'محفظة تجريبية';
-  const fresh = () => { const b = blank(); return { ...b, settings: { ...b.settings, payTo: DEMO_PAY }, over: {} }; };
+  const fresh = () => { const b = blank(); return { ...b, settings: { ...b.settings, buyRate: 2, payTo: DEMO_PAY }, over: {} }; };
   // بيانات من نسخة العمولة: المنتجات القديمة بتفضل ظاهرة، وتحويلات العمولة مالهاش لازمة
   const upgrade = st => {
-    if (st.settings.rates) return st;
+    if (st.settings.rates) return { ...st, settings: { buyRate: 2, ...st.settings } };
     const { shipNear, shipFar, payTo } = st.settings;
-    return { ...st, settings: { payTo: payTo || DEMO_PAY, rate: 2, rates: {}, shipNear, shipFar }, pays: [], listings: st.listings.map(p => ({ ...p, paidPrice: p.price })) };
+    return { ...st, settings: { payTo: payTo || DEMO_PAY, rate: 2, buyRate: 2, rates: {}, shipNear, shipFar }, pays: [], listings: st.listings.map(p => ({ ...p, paidPrice: p.price })) };
   };
   // طلبات ومنتجات اتسجلت في أول نسخة من التطبيق
   const oldOrder = o => ({ ...o, buyer: 'me', seller: 'shop', sellerName: 'بايع تجريبي', status: o.status || 'placed' });
@@ -89,7 +91,13 @@ async function demoBackend(onChange) {
       stats: me.admin ? { users: 1, listings: everything().filter(p => !p.gone && !p.blocked && !p.paused && isPaid(p)).length, orders: raw.orders.filter(o => o.status !== 'cancelled').length, delivered: total(sold, o => o.total - o.ship), collected: total(raw.pays.filter(p => p.status === 'approved'), p => p.amount), waiting: total(raw.pays.filter(p => p.status === 'pending'), p => p.amount) } : null };
   };
   // كل تعديل بيتحفظ الأول، ولو الحفظ فشل بيرجع زي ما كان
-  const decide = (r, ok) => { r.status = ok ? 'approved' : 'rejected'; const p = everything().find(p => p.id === r.listing); if (ok && p) patch(p.id, { paidPrice: Math.max(p.paidPrice || 0, r.price) }); };
+  const restock = o => { for (const i of o.items) { const p = everything().find(p => p.id === i.id); if (p) patch(p.id, { stock: p.stock + i.qty }); } };
+  const decide = (r, ok) => {
+    r.status = ok ? 'approved' : 'rejected';
+    // رسوم مشتري: الطلب ما بيوصلش للبايع غير بعد تأكيد التحويل
+    if (r.orders) { raw.orders.filter(o => r.orders.includes(o.id) && o.status === 'fee').forEach(o => { if (ok) { o.status = 'placed'; o.since = Date.now(); } else { o.status = 'cancelled'; o.feeBad = true; restock(o); } }); return; }
+    const p = everything().find(p => p.id === r.listing); if (ok && p) patch(p.id, { paidPrice: Math.max(p.paidPrice || 0, r.price) });
+  };
   // الزائر مالوش صاحب تطبيق يأكدله الرسوم، فبتتأكد لوحدها
   // بيانات من أيام شريط التجربة: اللي اتعمل وإنت "بايع" أو "صاحب التطبيق" بقى بتاعك
   raw.listings.forEach(p => { p.sellerId = 'me'; }); raw.pays.forEach(p => { p.seller = 'me'; });
@@ -112,21 +120,28 @@ async function demoBackend(onChange) {
     }),
     removeListing: id => change(() => patch(id, { gone: true })),
     restoreListing: id => change(() => patch(id, { gone: false })),
-    placeOrder: (form, lines) => change(() => {
-      const groups = {}, ids = [];
+    placeOrder: ({ ref, ...form }, lines) => change(() => {
+      const groups = {}, ids = [], sum = total(lines, l => l.p.price * l.qty), due = buyFee(raw.settings, sum); let left = due;
+      if (due && !ref) fail('fee');
       for (const { p, qty } of lines) { if (p.stock < qty || p.sellerId === me.id) fail('unavailable'); (groups[p.sellerId === 'shop' ? 'shop|' + p.seller : p.sellerId] ||= []).push({ p, qty }); }
-      for (const g of Object.values(groups)) {
+      const parts = Object.values(groups);
+      for (const g of parts) {
         const sub = g.reduce((s, l) => s + l.p.price * l.qty, 0), ship = NEAR.includes(form.gov) ? raw.settings.shipNear : raw.settings.shipFar, id = makeId('o');
-        raw.orders.unshift({ ...form, id, at: Date.now(), status: 'placed', buyer: me.id, seller: g[0].p.sellerId, sellerName: g[0].p.seller, ship, total: sub + ship, items: g.map(({ p, qty }) => ({ id: p.id, name: p.name, price: p.price, qty, img: p.img, photo: p.photo || '', cat: p.cat })) });
+        const fee = g === parts.at(-1) ? left : Math.round(due * sub / sum); left -= fee;
+        raw.orders.unshift({ ...form, id, at: Date.now(), status: due ? 'fee' : 'placed', fee, feeRef: ref, buyer: me.id, seller: g[0].p.sellerId, sellerName: g[0].p.seller, ship, total: sub + ship, items: g.map(({ p, qty }) => ({ id: p.id, name: p.name, price: p.price, qty, img: p.img, photo: p.photo || '', cat: p.cat })) });
         g.forEach(({ p, qty }) => patch(p.id, { stock: p.stock - qty })); ids.push(id);
+      }
+      if (due) {
+        raw.pays.unshift({ id: makeId('r'), orders: ids, seller: me.id, sellerName: form.name, listing: '', listingName: '', price: sum, amount: due, ref, status: 'pending', at: Date.now() });
+        if (!me.admin) decide(raw.pays[0], true);
       }
       return ids;
     }),
     setStatus: (id, status) => change(() => {
       const o = raw.orders.find(o => o.id === id), seller = o.seller === me.id;
-      if (!(status === 'cancelled' ? o.status === 'placed' || (seller && o.status === 'confirmed') : (seller && NEXT[o.status] === status) || (o.buyer === me.id && o.status === 'shipped' && status === 'delivered'))) fail('not_allowed');
+      if (!(status === 'cancelled' ? ['fee', 'placed'].includes(o.status) || (seller && o.status === 'confirmed') : (seller && NEXT[o.status] === status) || (o.buyer === me.id && o.status === 'shipped' && status === 'delivered'))) fail('not_allowed');
       o.status = status;
-      if (status === 'cancelled') for (const i of o.items) { const p = everything().find(p => p.id === i.id); if (p) patch(p.id, { stock: p.stock + i.qty }); }
+      if (status === 'cancelled') restock(o);
     }),
     // تقييم طلب اتسلّم: صف لكل منتج وصف للبايع (من غير listing). التقييم التاني لنفس الطلب بيحل محل الأول
     rate: (id, rows) => change(() => {
@@ -155,7 +170,7 @@ async function demoBackend(onChange) {
   };
   // البايعين اللي في العرض أمثلة، فطلباتهم بتتأكد بعد دقيقة وتطلع في الطريق بعد 3 دقايق
   const move = () => {
-    const due = raw.orders.map(o => [o, Date.now() - o.at]).filter(([o, age]) => o.seller === 'shop' && ((o.status === 'placed' && age > 6e4) || (o.status === 'confirmed' && age > 18e4)));
+    const due = raw.orders.map(o => [o, Date.now() - (o.since || o.at)]).filter(([o, age]) => o.seller === 'shop' && ((o.status === 'placed' && age > 6e4) || (o.status === 'confirmed' && age > 18e4)));
     if (due.length) change(() => due.forEach(([o, age]) => { o.status = age > 18e4 ? 'shipped' : 'confirmed'; })).catch(() => { });
   };
   setTimeout(move); setInterval(move, 1e4);
